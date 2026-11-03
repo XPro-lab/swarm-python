@@ -1,6 +1,6 @@
 -r requirements.txt
 pytest>=7
-pyinstaller>=6
+pyinstaller>=6.22.3
 # firmas Ed25519 del actualizador (swarm/updater.py, tools/release.py); el ejecutable las lleva dentro
 cryptography>=42
 # solo para las herramientas de extracción (tools/)

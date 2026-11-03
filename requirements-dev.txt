@@ -1,0 +1,6 @@
+-r requirements.txt
+pytest>=7
+pyinstaller>=6
+# solo para las herramientas de extracción (tools/)
+pillow>=10
+numpy>=1.24

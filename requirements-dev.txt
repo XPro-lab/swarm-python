@@ -1,5 +1,5 @@
 -r requirements.txt
-pytest>=7
+pytest>=9.2.0
 pyinstaller>=6
 # firmas Ed25519 del actualizador (swarm/updater.py, tools/release.py); el ejecutable las lleva dentro
 cryptography>=42

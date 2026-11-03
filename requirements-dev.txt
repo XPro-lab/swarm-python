@@ -4,5 +4,5 @@ pyinstaller>=6
 # firmas Ed25519 del actualizador (swarm/updater.py, tools/release.py); el ejecutable las lleva dentro
 cryptography>=42
 # solo para las herramientas de extracción (tools/)
-pillow>=10
+pillow>=13.0.0
 numpy>=1.24

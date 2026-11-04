@@ -152,6 +152,9 @@ PHRASES = {
     "código de sala incorrecto": "wrong room code", "la sala está llena": "the room is full",
     "la partida ya ha empezado": "the game has already started", "versión distinta del juego": "different game version",
     "no se puede conectar": "cannot connect", "el anfitrión ha cerrado la sala": "the host closed the room",
+    "reto no válido": "invalid challenge",
+    "Demasiados códigos erróneos desde otro equipo: bloqueado 1 minuto":
+        "Too many wrong codes from another computer: blocked for 1 minute",
     "se ha perdido la conexión": "connection lost", "no responde": "not responding",
 }
 _PHRASES = sorted(PHRASES.items(), key=lambda kv: -len(kv[0]))

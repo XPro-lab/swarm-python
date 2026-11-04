@@ -8,17 +8,26 @@ del mundo, que dibujan interpolando entre una y otra.
     Partida          TCP 47800   mensajes JSON con 4 bytes de longitud delante
 
 Seguridad (ver ESTANDARES.md): solo JSON (nunca objetos de Python ni código), tamaño máximo de mensaje y
-de búfer, versión de protocolo, código de sala de 4 cifras, como mucho 4 jugadores, límite de
-mensajes por segundo, tiempo máximo para presentarse y para responder, y todo lo recibido se
-valida (tipos, rangos, nombres de recursos) antes de usarlo, también en el cliente.
+de búfer, versión de protocolo, como mucho 4 jugadores, límite de mensajes por segundo, tiempo
+máximo para presentarse y para responder, y todo lo recibido se valida (tipos, rangos, nombres de
+recursos) antes de usarlo, también en el cliente.
+
+Código de sala (protocolo 2): 6 caracteres de un alfabeto sin confusiones (~1000 millones de
+combinaciones). El código NUNCA viaja por la red: el anfitrión manda un reto aleatorio y el
+cliente responde con HMAC-SHA256(código, reto). Tras 5 fallos desde una IP en un minuto, esa IP
+queda bloqueada un minuto. Límite: alguien que capture el tráfico de la wifi podría probar códigos
+sin conexión contra un reto y su respuesta; para una partida en el aula es suficiente.
 
 Este módulo no usa pygame: se prueba sin ventana.
 """
 from __future__ import annotations
 
 import errno
+import hashlib
+import hmac
 import json
 import math
+import re
 import secrets
 import socket
 import time
@@ -28,7 +37,7 @@ from .sim import (ENEMIES, GUN_ORDER, MAX_PLAYERS, MINE_ORDER, MISSILE_ORDER, SH
                   DEBRIS, NEW_GOODIES, TIMED_POWERS, WEAPONS, MISSILES)
 
 GAME_ID = "swarm-python"
-PROTOCOL = 1
+PROTOCOL = 2                      # 2: código de 6 caracteres con reto-respuesta
 TCP_PORT = 47800
 DISCOVERY_PORT = 47801
 MAX_MSG = 512 * 1024              # una instantánea normal ocupa 10-30 KB
@@ -40,6 +49,12 @@ SILENCE_TIMEOUT = 6.0             # segundos sin noticias: conexión perdida
 MAX_MSGS_PER_SEC = 240            # más que esto se ignora (y muy por encima, se expulsa)
 MAX_ENTITIES = 3000
 NAME_LEN = 16
+CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # sin I, O, 0 ni 1: no se confunden al leerlos
+CODE_LEN = 6
+MAX_FAILS = 5                     # intentos fallidos por IP...
+FAIL_WINDOW = 60.0                # ...en este tiempo (s) -> bloqueo
+BLOCK_TIME = 60.0
+_NONCE_RE = re.compile(r"^[0-9a-f]{32}$")
 SELECTABLE = set(GUN_ORDER) | set(MISSILE_ORDER) | set(MINE_ORDER)
 VFX_KINDS = {"spark", "explode", "shock", "gore", "rocks", "hurt", "score", "ezt", "pickup", "warp", "gate",
              "wave", "wave_clear", "boss", "boss_down", "nova", "power"}
@@ -78,6 +93,20 @@ def _str(v, allowed=None, default=None):
     if allowed is not None and v not in allowed:
         return default
     return v
+
+
+def new_code() -> str:
+    return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LEN))
+
+
+def normalize_code(code) -> str:
+    """Mayúsculas, sin espacios ni caracteres ajenos al alfabeto ("abc def" -> "ABCDEF")."""
+    return "".join(c for c in str(code).upper() if c in CODE_ALPHABET)[:CODE_LEN]
+
+
+def code_proof(code: str, nonce: str) -> str:
+    """Respuesta al reto: demuestra conocer el código sin enviarlo."""
+    return hmac.new(code.encode("ascii"), f"{GAME_ID}|join|{nonce}".encode("ascii"), hashlib.sha256).hexdigest()
 
 
 def _r(x) -> float:
@@ -132,6 +161,7 @@ class Connection:
     def __init__(self, sock: socket.socket, addr=None):
         self.sock = sock
         self.addr = addr
+        self.nonce = ""                     # reto que el anfitrión ha mandado a esta conexión
         sock.setblocking(False)
         try:
             sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
@@ -480,7 +510,9 @@ class Host:
                  discovery_port: int = DISCOVERY_PORT):
         self.name = clean_name(name)
         self.port = port
-        self.code = f"{secrets.randbelow(10000):04d}"       # código de sala: evita intrusos en la LAN
+        self.code = new_code()                               # código de sala: evita intrusos en la LAN
+        self._fails: dict[str, list[float]] = {}             # IP -> momentos de los intentos fallidos
+        self._blocked: dict[str, float] = {}                 # IP -> hasta cuándo está bloqueada
         self.state = "lobby"
         self.players = {0: {"pid": 0, "name": self.name, "ship": ship if ship in SHIPS else "t77", "conn": None}}
         self.pending: list[Connection] = []
@@ -541,10 +573,35 @@ class Host:
                 return
             except OSError:
                 return
-            if len(self.pending) >= 8:
+            ip = addr[0] if isinstance(addr, tuple) and addr else ""
+            if len(self.pending) >= 8 or self.is_blocked(ip):
                 sock.close()
                 continue
-            self.pending.append(Connection(sock, addr))
+            c = Connection(sock, addr)
+            c.nonce = secrets.token_hex(16)                  # reto de un solo uso para esta conexión
+            c.send({"t": "challenge", "g": GAME_ID, "v": PROTOCOL, "nonce": c.nonce})
+            c.flush()
+            self.pending.append(c)
+
+    def is_blocked(self, ip: str) -> bool:
+        until = self._blocked.get(ip)
+        if until is None:
+            return False
+        if time.monotonic() >= until:
+            del self._blocked[ip]
+            return False
+        return True
+
+    def _failed(self, ip: str):
+        now = time.monotonic()
+        fails = [t for t in self._fails.get(ip, []) if now - t < FAIL_WINDOW] + [now]
+        self._fails[ip] = fails
+        if len(fails) >= MAX_FAILS:
+            self._blocked[ip] = now + BLOCK_TIME
+            self._fails.pop(ip, None)
+            self.messages.append("Demasiados códigos erróneos desde otro equipo: bloqueado 1 minuto")
+        if len(self._fails) > 256:                           # no crecer sin límite con IPs falsas
+            self._fails.clear()
 
     def _hello(self, c: Connection, msg: dict):
         self.pending.remove(c)
@@ -558,7 +615,10 @@ class Host:
             return reject("no es Swarm Python")
         if msg.get("v") != PROTOCOL:
             return reject("versión distinta del juego")
-        if not secrets.compare_digest(str(msg.get("code", ""))[:8], self.code):
+        expected = code_proof(self.code, getattr(c, "nonce", ""))
+        if not hmac.compare_digest(str(msg.get("proof", ""))[:64], expected):
+            ip = c.addr[0] if isinstance(c.addr, tuple) and c.addr else ""
+            self._failed(ip)
             return reject("código de sala incorrecto")
         if self.state != "lobby":
             return reject("la partida ya ha empezado")
@@ -689,7 +749,8 @@ class Client:
         self.address, self.port = address, port
         self.name = clean_name(name)
         self.ship = ship if ship in SHIPS else "t77"
-        self.code = "".join(c for c in str(code) if c.isdigit())[:4]
+        self.code = normalize_code(code)
+        self._hello_sent = False
         self.state = "connecting"           # connecting / lobby / playing / closed
         self.reason = ""
         self.pid = None
@@ -722,21 +783,31 @@ class Client:
             self.conn.sock.getpeername()
         except OSError:
             return                           # todavía conectando
-        self._connected = True
-        self.conn.send({"t": "hello", "g": GAME_ID, "v": PROTOCOL, "name": self.name, "ship": self.ship,
-                        "code": self.code})
+        self._connected = True              # el saludo se manda al recibir el reto del anfitrión
 
     def poll(self) -> list[dict]:
         now = time.monotonic()
         if self.state == "closed":
             return []
         self._check_connected()
-        if not self._connected and now - self._started > HELLO_TIMEOUT:
+        if self.state == "connecting" and now - self._started > HELLO_TIMEOUT * 2:
             self.conn.close("no responde")
         msgs = self.conn.receive() if self._connected else []
         for msg in msgs:
             t = msg.get("t")
-            if t == "welcome":
+            if t == "challenge" and not self._hello_sent:
+                if msg.get("v") != PROTOCOL:
+                    self.reason = "versión distinta del juego"
+                    self.conn.close(self.reason)
+                    break
+                nonce = msg.get("nonce")
+                if not isinstance(nonce, str) or not _NONCE_RE.match(nonce):
+                    self.conn.close("reto no válido")
+                    break
+                self._hello_sent = True
+                self.conn.send({"t": "hello", "g": GAME_ID, "v": PROTOCOL, "name": self.name, "ship": self.ship,
+                                "proof": code_proof(self.code, nonce)})
+            elif t == "welcome":
                 self.pid = _int(msg.get("pid"), 0, MAX_PLAYERS - 1)
                 self.host_name = clean_name(msg.get("host"), "Anfitrión")
                 self.state = "lobby"

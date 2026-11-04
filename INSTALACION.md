@@ -235,8 +235,10 @@ menús también se manejan con el ratón.
 Menú principal → **Oleadas y LAN**. Hasta 4 jugadores en la misma red (el
 mismo wifi o router; no funciona por Internet).
 
-1. **Anfitrión**: *Crear partida LAN*. Aparece un **código de sala** de 4
-   cifras y la IP de su ordenador.
+1. **Anfitrión**: *Crear partida LAN*. Aparece un **código de sala** de 6
+   caracteres (letras y números, sin I, O, 0 ni 1 para no confundirlos) y la IP
+   de su ordenador. Da igual escribirlo en mayúsculas o minúsculas. Tras 5
+   códigos erróneos desde un mismo equipo, ese equipo queda bloqueado un minuto.
 2. **Los demás**: *Buscar partidas en la red*, eligen la sala y escriben el
    código. Si no aparece (algunas redes de centros bloquean la difusión),
    *Conectar a una IP...* con la IP que muestra el anfitrión.

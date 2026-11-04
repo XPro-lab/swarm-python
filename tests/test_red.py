@@ -58,10 +58,83 @@ def test_unirse_jugar_y_sincronizar(host):
     c.close()
 
 
+def _wrong(code):
+    return "AAAAAA" if code != "AAAAAA" else "BBBBBB"
+
+
 def test_codigo_incorrecto_rechazado(host):
-    c = net.Client("127.0.0.1", host.port, "Intruso", "t77", "0000" if host.code != "0000" else "1111")
+    c = net.Client("127.0.0.1", host.port, "Intruso", "t77", _wrong(host.code))
     assert pump(host, c, until=lambda: c.state == "closed")
     assert "código" in c.reason and len(host.players) == 1
+
+
+def test_formato_del_codigo():
+    codes = {net.new_code() for _ in range(200)}
+    assert len(codes) > 190                                        # aleatorios
+    assert all(len(c) == net.CODE_LEN and set(c) <= set(net.CODE_ALPHABET) for c in codes)
+    assert not set("IO01") & set(net.CODE_ALPHABET)
+    assert net.normalize_code(" ab-c d2e9x ") == "ABCD2E"
+    assert net.normalize_code("io01") == ""
+
+
+def test_el_codigo_en_minusculas_tambien_vale(host):
+    c = net.Client("127.0.0.1", host.port, "Bea", "t77", host.code.lower())
+    assert pump(host, c, until=lambda: c.state == "lobby")
+    c.close()
+
+
+def test_el_codigo_nunca_viaja_por_la_red(host):
+    """Un cliente "a mano": recibe un reto y, si manda el código en claro (protocolo viejo), se le rechaza."""
+    s = socket.create_connection(("127.0.0.1", host.port))
+    s.settimeout(2)
+    pump(host, secs=0.2)
+    n = int.from_bytes(s.recv(4), "big")
+    challenge = json.loads(s.recv(n))
+    assert challenge["t"] == "challenge" and len(challenge["nonce"]) == 32 and host.code not in json.dumps(challenge)
+    hello = json.dumps({"t": "hello", "g": net.GAME_ID, "v": net.PROTOCOL, "name": "X", "code": host.code}).encode()
+    s.sendall(len(hello).to_bytes(4, "big") + hello)
+    pump(host, secs=0.3)
+    assert len(host.players) == 1
+    s.close()
+
+
+def test_la_respuesta_depende_del_reto():
+    assert net.code_proof("ABCDEF", "a" * 32) != net.code_proof("ABCDEF", "b" * 32)
+    assert net.code_proof("ABCDEF", "a" * 32) != net.code_proof("ABCDEG", "a" * 32)
+    assert net.code_proof("ABCDEF", "a" * 32) == net.code_proof("ABCDEF", "a" * 32)
+
+
+def test_fuerza_bruta_bloquea_la_ip(host):
+    for _ in range(net.MAX_FAILS):
+        c = net.Client("127.0.0.1", host.port, "Intruso", "t77", _wrong(host.code))
+        assert pump(host, c, until=lambda: c.state == "closed")
+    assert host.is_blocked("127.0.0.1")
+    # bloqueada: ni siquiera con el código correcto
+    ok = net.Client("127.0.0.1", host.port, "Bea", "t77", host.code)
+    assert pump(host, ok, until=lambda: ok.state == "closed")
+    assert len(host.players) == 1
+    # pasado el bloqueo vuelve a poder entrar
+    host._blocked["127.0.0.1"] = 0.0
+    ok2 = net.Client("127.0.0.1", host.port, "Bea", "t77", host.code)
+    assert pump(host, ok2, until=lambda: ok2.state == "lobby")
+    ok2.close()
+
+
+def test_reto_falso_del_anfitrion_no_rompe_el_cliente():
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+    c = net.Client("127.0.0.1", srv.getsockname()[1], "Bea", "t77", "ABCDEF")
+    conn, _ = srv.accept()
+    bad = json.dumps({"t": "challenge", "v": net.PROTOCOL, "nonce": "../../" * 10}).encode()
+    conn.sendall(len(bad).to_bytes(4, "big") + bad)
+    end = time.monotonic() + 2
+    while time.monotonic() < end and c.state != "closed":
+        c.poll()
+        time.sleep(0.01)
+    assert c.state == "closed"
+    conn.close()
+    srv.close()
 
 
 def test_sala_llena_y_partida_empezada(host):

@@ -149,7 +149,8 @@ class LanScreens:
         self.ask_code(value, net.TCP_PORT, value)
 
     def ask_code(self, ip, port, label):
-        self.open_entry(f"Código de la sala de {label}", "", 4, "0123456789",
+        self.open_entry(f"Código de la sala de {label}", "", net.CODE_LEN,
+                        net.CODE_ALPHABET + net.CODE_ALPHABET.lower(),
                         lambda code: self.join(ip, port, code), "lan")
 
     def join(self, ip, port, code):

@@ -83,9 +83,22 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}     # Contents: Read and write SOLO en el repo de releases
         run: |
-          gh release create "v$VERSION" \
-            "dist/SwarmPython-Setup-$VERSION.exe" dist/manifest.json dist/manifest.sig \
-            --repo "$RELEASES_REPO" --title "Swarm Python $VERSION" --notes "Swarm Python $VERSION"
+          if gh release view "v$VERSION" --repo "$RELEASES_REPO" >/dev/null 2>&1; then
+            echo "La release v$VERSION ya existe en $RELEASES_REPO (intento anterior): se reutiliza"
+          else
+            gh release create "v$VERSION" \
+              "dist/SwarmPython-Setup-$VERSION.exe" dist/manifest.json dist/manifest.sig \
+              --repo "$RELEASES_REPO" --title "Swarm Python $VERSION" --notes "Swarm Python $VERSION"
+          fi
+
+      # Prueba real: el actualizador del juego, como si un jugador tuviera una versión antigua,
+      # lee la release privada, comprueba la firma con PUBLIC_KEY y descarga el instalador.
+      # Si falla, no se crea la etiqueta y el siguiente push a main lo vuelve a intentar.
+      - name: Probar la actualización contra la release publicada
+        shell: bash
+        env:
+          SWARM_UPDATE_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+        run: python tools/probar_actualizacion.py "$VERSION"
 
       - name: Marcar la versión como publicada
         shell: bash

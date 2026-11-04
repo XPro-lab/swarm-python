@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 import sys
 import tempfile
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -19,10 +20,23 @@ sys.path.insert(0, ROOT)
 from swarm import update_config, updater  # noqa: E402
 
 ANTIGUA = "0.0.1"                 # versión que finge tener instalada el "jugador"
+INTENTOS = 4                      # GitHub a veces devuelve errores 500 sueltos: se reintenta
 
 
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    codigo = 1
+    for intento in range(1, INTENTOS + 1):
+        codigo = probar(argv)
+        if codigo != 1 or intento == INTENTOS:
+            return codigo
+        espera = 30 * intento
+        print(f"Intento {intento} fallido; se reintenta en {espera} s")
+        time.sleep(espera)
+    return codigo
+
+
+def probar(argv) -> int:
     if len(argv) != 1 or updater.parse_version(argv[0]) is None:
         print("Uso: python tools/probar_actualizacion.py X.Y.Z", file=sys.stderr)
         return 2

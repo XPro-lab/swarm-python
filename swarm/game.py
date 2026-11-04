@@ -255,6 +255,12 @@ class Game(LanScreens, MenuScreens):
             pygame.display.quit()
             pygame.display.init()
         win = st.get("window") or {}
+        prev = getattr(self, "_display_format", None)
+        if not first and prev is not None and prev != st["display_format"]:
+            # Cambio de formato (clásico <-> panorámico): se conserva la posición de la ventana pero
+            # no su tamaño, que era el del formato anterior (si no, el panorámico se quedaba en 800x600).
+            win = {k: v for k, v in win.items() if k in ("x", "y")}
+        self._display_format = st["display_format"]
         if first and win and not st["fullscreen"]:
             os.environ["SDL_VIDEO_WINDOW_POS"] = f"{win['x']},{win['y']}"
         if os.path.exists(self.icon_path):

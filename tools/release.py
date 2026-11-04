@@ -19,7 +19,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from swarm import updater  # noqa: E402
+from swarm import update_config, updater  # noqa: E402
 
 
 def _crypto():
@@ -77,6 +77,16 @@ def cmd_manifest(args) -> int:
         print("Falta la variable de entorno SWARM_SIGNING_KEY (clave privada en base64).", file=sys.stderr)
         return 1
     key = Ed25519PrivateKey.from_private_bytes(base64.b64decode(secret, validate=True))
+    # La clave privada del secreto debe corresponder a la pública que lleva el juego: si no,
+    # todos los juegos instalados rechazarían esta versión ("firma no válida").
+    expected = args.public_key if args.public_key is not None else update_config.PUBLIC_KEY
+    if not expected:
+        print("PUBLIC_KEY está vacía en swarm/update_config.py: el juego no podría verificar nada.", file=sys.stderr)
+        return 1
+    if _public_b64(key) != expected.strip():
+        print("La clave privada de SWARM_SIGNING_KEY no corresponde a PUBLIC_KEY de swarm/update_config.py.\n"
+              "Genera un par nuevo (keygen) y actualiza los dos.", file=sys.stderr)
+        return 1
     version = ".".join(m.groups())
     manifest = {
         "version": version,
@@ -122,6 +132,7 @@ def main(argv=None) -> int:
     m.add_argument("--installer", required=True)
     m.add_argument("--notes", default="")
     m.add_argument("--out", default="dist")
+    m.add_argument("--public-key", default=None, help="por defecto, PUBLIC_KEY de swarm/update_config.py")
     m.set_defaults(fn=cmd_manifest)
     v = sub.add_parser("verify", help="comprueba una firma")
     v.add_argument("--manifest", required=True)

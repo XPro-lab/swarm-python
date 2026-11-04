@@ -88,8 +88,15 @@ Sin token el juego funciona igual, pero no se actualiza solo.
 
 1. En `dev`, sube la versión en `swarm/__init__.py` (por ejemplo, de `1.0.0` a `1.1.0`).
 2. Abre un *pull request* de `dev` a `main`. Cuando las pruebas estén en verde, haz merge.
-3. GitHub Actions (workflow *release*) ve que la etiqueta `v1.1.0` no existe. Entonces publica la
-   release en `swarm-python-releases` y crea la etiqueta aquí. Si configuraste *Required
+3. GitHub Actions (workflow *release*) ve que la etiqueta `v1.1.0` no existe. Entonces:
+   - publica la release en `swarm-python-releases`;
+   - **prueba la actualización de verdad** (`tools/probar_actualizacion.py`): el actualizador del
+     juego, como si fuera un jugador con una versión antigua, lee la release, comprueba la firma
+     con `PUBLIC_KEY` y descarga y verifica el instalador;
+   - solo si todo cuadra, crea la etiqueta `v1.1.0` aquí.
+
+   Antes de firmar comprueba también que la clave del secreto corresponde a `PUBLIC_KEY`: si no,
+   no publica nada. Si configuraste *Required
    reviewers*, te pedirá aprobarlo.
 4. Los jugadores ven el aviso la próxima vez que abran el juego.
 
@@ -119,7 +126,8 @@ Las partidas guardadas (`%APPDATA%\SwarmRemake`) no se tocan.
 |---|---|
 | No aparece ningún aviso | Sin Internet, sin token, token caducado o revocado, `PUBLIC_KEY` vacía, o ya tienes la última versión |
 | "Actualización rechazada: la firma del manifiesto no es válida" | La clave pública del juego no corresponde a la que firmó, o alguien manipuló la release |
-| El workflow falla en "Manifiesto firmado" | Falta el secreto `SWARM_SIGNING_KEY` en el entorno `release` |
+| El workflow falla en "Manifiesto firmado" | Falta el secreto `SWARM_SIGNING_KEY`, o no corresponde a `PUBLIC_KEY` (genera un par nuevo y cambia los dos) |
+| El workflow falla en "Probar la actualización" | La release se publicó pero el juego no podría actualizarse; el mensaje dice por qué. No se crea la etiqueta: arréglalo y vuelve a hacer push a `main` |
 | El workflow falla en "Publicar en el repositorio de releases" | Falta `RELEASES_REPO_TOKEN`, ha caducado, o no tiene *Contents: Read and write* sobre `swarm-python-releases` |
 | El merge a `main` no publica nada | La versión de `swarm/__init__.py` no ha cambiado (esa etiqueta ya existe) |
 | SmartScreen avisa al instalar | El instalador no tiene firma de código de Windows (Authenticode); es opcional y de pago |

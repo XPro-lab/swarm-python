@@ -340,7 +340,13 @@ def test_release_py_firma_y_verifica(tmp_path, monkeypatch):
     seed = k.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption())
     monkeypatch.setenv("SWARM_SIGNING_KEY", base64.b64encode(seed).decode())
     out = tmp_path / "out"
-    assert release.main(["manifest", "--installer", str(inst), "--notes", "prueba", "--out", str(out)]) == 0
+    # con otra clave pública (la del juego no corresponde a la privada) se niega a publicar
+    otra = _keys()[1]
+    assert release.main(["manifest", "--installer", str(inst), "--out", str(out), "--public-key", otra]) == 1
+    assert release.main(["manifest", "--installer", str(inst), "--out", str(out), "--public-key", ""]) == 1
+    assert not out.exists()
+    assert release.main(["manifest", "--installer", str(inst), "--notes", "prueba", "--out", str(out),
+                         "--public-key", pub]) == 0
     data = (out / "manifest.json").read_bytes()
     sig = (out / "manifest.sig").read_text()
     assert U.verify_signature(data, sig, pub)

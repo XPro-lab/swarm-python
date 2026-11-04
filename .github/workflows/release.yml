@@ -46,6 +46,7 @@ jobs:
     needs: comprobar
     if: needs.comprobar.outputs.publicar == 'true'
     runs-on: windows-latest
+    timeout-minutes: 90
     environment: release              # secretos de firma y de publicación; puedes exigir tu aprobación
     permissions:
       contents: write                 # solo para crear la etiqueta vX.Y.Z en este repositorio
@@ -61,7 +62,14 @@ jobs:
 
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m pytest -q
-      - run: python -m PyInstaller --noconfirm swarm_python.spec
+      # Compilado a C con Nuitka: mucho más difícil de descompilar que PyInstaller
+      - run: python tools/build_nuitka.py
+      - name: Autoprueba del ejecutable compilado
+        shell: bash
+        run: |
+          ./dist/SwarmPython/SwarmPython.exe --self-test informe.txt && code=0 || code=$?
+          cat informe.txt || echo "No se generó el informe"
+          exit $code
       - run: python tools/checksums.py dist/SwarmPython
 
       - name: Instalador (Inno Setup)

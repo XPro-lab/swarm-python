@@ -20,6 +20,7 @@ from .i18n import T
 from .lan_ui import LanScreens
 from .menu_ui import MenuScreens
 from .save import SaveData
+from .updater import Updater
 from .sim import DIFFICULTY, ENEMIES, SHIP_ORDER, SHIPS, World, Input, ship_params
 
 UI_W, UI_H = 800, 600       # los menús se diseñan a 800x600 y se centran en pantalla
@@ -155,6 +156,8 @@ class Game(LanScreens, MenuScreens):
         self.message = ""
         self.lan_init()
         self.message_t = 0.0
+        self.updater = Updater(os.path.dirname(self.save.path))      # solo actúa en el juego instalado y configurado
+        self.updater.start()
 
     # ------------------------------------------------------------ utilidades
     @staticmethod
@@ -558,6 +561,8 @@ class Game(LanScreens, MenuScreens):
             self.pause_choice(arg[0])
         elif kind == "back":
             self.on_key(pygame.K_ESCAPE, "")
+        elif kind == "update":
+            self.update_action()
         elif kind == "sandbox":
             self.sandbox_action(arg[0])
         elif kind == "page":
@@ -597,6 +602,8 @@ class Game(LanScreens, MenuScreens):
             elif down:
                 self.menu_i = (self.menu_i + 1) % len(MENU)
                 self.A.play("Button Switch")
+            elif key == K.K_u and self.updater.actionable:
+                self.update_action()
             elif back:
                 self.running = False
             elif ok:

@@ -17,7 +17,7 @@ import math
 
 import pygame
 
-from . import gfx
+from . import gfx, i18n
 from .render import C_DIM, C_GOLD, C_TEXT, text
 from .sim import SHIPS
 
@@ -214,6 +214,28 @@ class MenuScreens:
         scr.alpha_rect((0, 0, 0, 160), r, radius=10)
         text(scr, self.f_small, f"Récord: {best}    Nivel máximo: {self.save.max_level}",
              UI_W / 2, r.centery, C_DIM, "center")
+        self.draw_update_banner()
+
+    def draw_update_banner(self):
+        """Aviso de actualización bajo el menú (solo si hay algo que contar)."""
+        up = getattr(self, "updater", None)
+        msg = up.banner(en=i18n.LANG == "en") if up else None
+        if not msg:
+            return
+        r = pygame.Rect(UI_W // 2 - 250, 548, 500, 24)
+        self.screen.alpha_rect((20, 40, 90, 210), r, radius=10)
+        text(self.screen, self.f_small, msg, UI_W / 2, r.centery, C_GOLD, "center")
+        if up.actionable:
+            self.add_hot(r, ("update",))
+
+    def update_action(self):
+        """U o clic en el aviso: primero descarga y, cuando está lista, instala y cierra el juego."""
+        up = self.updater
+        self.A.play("Button Action")
+        if up.state == "available":
+            up.download()
+        elif up.state == "ready" and up.install():
+            self.running = False
 
     def draw_splash(self):
         scr = self.screen

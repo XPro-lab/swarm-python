@@ -52,7 +52,12 @@ def main():
     ap.add_argument("--level", type=int, default=None, help="nivel inicial (1-101, o -1 para la zona de pruebas)")
     ap.add_argument("--fullscreen", action="store_true", default=None)
     ap.add_argument("--assets", default=os.path.join(HERE, "assets"))
+    ap.add_argument("--version", action="store_true", help="muestra la versión y sale")
     args = ap.parse_args()
+    if args.version:
+        from swarm import __version__
+        print(__version__)
+        return
     if not os.path.isdir(os.path.join(args.assets, "sprites")):
         show_error(f"No encuentro los recursos en {args.assets}.\nCopia ahí la carpeta assets "
                    "(con sprites/, Levels/, Music/, Sounds/, VO/ y fonts/).")

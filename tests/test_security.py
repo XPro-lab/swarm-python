@@ -77,10 +77,28 @@ def test_configuracion_invalida_da_error_claro():
 def test_sin_codigo_peligroso():
     """El juego no ejecuta código ni comandos externos: ni eval/exec, ni pickle, ni os.system."""
     bad = re.compile(r"\b(eval|exec)\(|\bpickle\b|os\.system|subprocess|shell=True|__import__\(")
+    # Única excepción: el actualizador lanza el instalador ya verificado (lista de argumentos, sin shell)
+    bad_updater = re.compile(r"\b(eval|exec)\(|\bpickle\b|os\.system|shell=True|__import__\(")
     for folder in ("swarm",):
         for base, _, files in os.walk(os.path.join(ROOT, folder)):
             for f in files:
                 if f.endswith(".py"):
+                    rx = bad_updater if f == "updater.py" else bad
                     with open(os.path.join(base, f), encoding="utf-8") as fh:
                         for n, line in enumerate(fh, 1):
-                            assert not bad.search(line), f"{f}:{n}: {line.strip()}"
+                            assert not rx.search(line), f"{f}:{n}: {line.strip()}"
+
+
+def test_subprocess_solo_en_el_actualizador():
+    """`subprocess` aparece únicamente en swarm/updater.py y solo con Popen de lista de argumentos."""
+    users = []
+    for base, _, files in os.walk(os.path.join(ROOT, "swarm")):
+        for f in files:
+            if f.endswith(".py"):
+                with open(os.path.join(base, f), encoding="utf-8") as fh:
+                    if "subprocess" in fh.read():
+                        users.append(f)
+    assert users == ["updater.py"]
+    with open(os.path.join(ROOT, "swarm", "updater.py"), encoding="utf-8") as fh:
+        src = fh.read()
+    assert src.count("subprocess.Popen(") == 1 and "subprocess.run" not in src and "subprocess.call" not in src

@@ -12,3 +12,9 @@ dist/
 .pip/
 .python_path
 swarm_error.log
+# secretos: nunca al repositorio
+clave_privada*.txt
+*.pem
+update_token.*
+SWARM_SIGNING_KEY*
+.env

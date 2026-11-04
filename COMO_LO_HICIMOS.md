@@ -712,9 +712,9 @@ fijo (`AppId`) hace que una versión nueva sustituya a la anterior sin tocar las
 La versión vive en un solo sitio: `__version__` en `swarm/__init__.py`. Cuando llega a `main` un
 commit con una versión que todavía no tiene etiqueta, el workflow `release.yml` pasa las pruebas,
 crea el ejecutable y el instalador, escribe un `manifest.json` (versión, nombre, tamaño y SHA-256
-del instalador), lo **firma** y lo publica todo como *release* en un segundo repositorio privado
-que solo contiene instaladores. Cada jugador tiene un token de solo lectura de ese repositorio,
-así que su token no da acceso al código.
+del instalador), lo **firma** y lo publica todo como *release* en un segundo repositorio, público,
+que solo contiene instaladores. Así cualquiera recibe las actualizaciones sin cuenta ni token,
+y el código sigue en un repositorio privado.
 
 ### Por qué hace falta una firma
 

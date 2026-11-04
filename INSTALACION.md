@@ -13,14 +13,14 @@ Hay cuatro formas de jugar, de más fácil a más técnica:
 
 ## El instalador (Windows)
 
-1. Consigue `SwarmPython-Setup-X.Y.Z.exe` (te lo pasa el equipo del proyecto).
+1. Descarga `SwarmPython-Setup-X.Y.Z.exe` de la última release en
+   <https://github.com/XPro-lab/swarm-python-releases/releases/latest>.
 2. Ejecútalo. Se instala solo para tu usuario (no pide permisos de administrador) y crea el
-   acceso en el menú Inicio (y, si quieres, en el escritorio). Si te han dado un **token de
-   actualizaciones**, pégalo en la página "Token de acceso"; si no, déjala vacía.
+   acceso en el menú Inicio (y, si quieres, en el escritorio).
 3. Para desinstalar: *Configuración → Aplicaciones → Swarm Python*. Tus partidas no se borran.
 
-**Actualizaciones automáticas** (necesitan el token). Al arrancar, el juego mira en segundo plano
-si hay una versión nueva. Si la hay, aparece un aviso bajo el menú: **U** (o clic en el aviso) la descarga y, cuando
+**Actualizaciones automáticas.** Al arrancar, el juego mira en segundo plano si hay una versión
+nueva. Si la hay, aparece un aviso bajo el menú: **U** (o clic en el aviso) la descarga y, cuando
 está lista, **U** otra vez la instala y reinicia el juego. Solo se instalan versiones **firmadas**
 por el proyecto: si alguien manipula una, el juego la rechaza y lo dice. Sin Internet, el juego
 funciona igual. Detalles en [ACTUALIZACIONES.md](ACTUALIZACIONES.md).

@@ -82,7 +82,7 @@ Normas:
 
 ## 4. Seguridad
 
-Swarm Python se conecta a Internet solo para buscar actualizaciones (releases privadas de GitHub) y a la red local
+Swarm Python se conecta a Internet solo para buscar actualizaciones (releases de GitHub) y a la red local
 para el multijugador. Lo demás que puede venir "de fuera" son **archivos**: el guardado, los
 parámetros, los niveles y los recursos, que cualquiera puede editar o sustituir, y el
 **ejecutable**, que se reparte. Cómo avisar de un fallo: [SECURITY.md](SECURITY.md).
@@ -100,7 +100,7 @@ parámetros, los niveles y los recursos, que cualquiera puede editar o sustituir
 | Actualización falsa (cuenta de GitHub robada, red manipulada, versión antigua con fallos) | `updater.py`: el manifiesto debe estar **firmado con Ed25519** (la clave privada solo es un secreto de GitHub Actions; la pública va fijada en `update_config.py`), el instalador debe coincidir en SHA-256 y tamaño, la versión debe ser **mayor** que la instalada, solo HTTPS y solo dominios de GitHub, el instalador se vuelve a comprobar justo antes de ejecutarlo |
 | Ejecutar código a partir de datos | Prohibido `eval`, `exec`, `pickle`, `os.system` en el juego; `subprocess` solo en `updater.py`, con una única llamada con lista de argumentos y sin shell (pruebas automáticas) |
 | Datos personales o secretos en el repositorio | `.gitignore` excluye entornos, rutas locales, registros, claves y tokens; los commits usan el correo privado de GitHub |
-| Token de un jugador robado | Solo lee el repositorio de releases (instaladores), nunca el código; caduca y se revoca por jugador; en el PC se guarda protegido con DPAPI |
+| Repositorio de releases público | Solo contiene instaladores firmados; el código está en otro repositorio privado; el token de publicación solo puede escribir en el de releases y vive como secreto de GitHub Actions |
 | Escritura a medias del guardado (corte de luz) | Se escribe en `save.json.tmp` y se renombra (operación atómica) |
 | Dependencias con fallos conocidos | `requirements.txt` acota versiones (`pygame-ce>=2.4,<3`); `pip-audit` en CI |
 | Código inseguro | `bandit` en CI |

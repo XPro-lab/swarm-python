@@ -50,33 +50,3 @@ Filename: "{app}\SwarmPython.exe"; Description: "{cm:LaunchProgram,Swarm Python}
 Filename: "{app}\SwarmPython.exe"; Flags: nowait; Check: WizardSilent
 
 ; Las partidas guardadas viven en %APPDATA%\SwarmRemake y NO se tocan al desinstalar ni al actualizar.
-
-[Code]
-var
-  TokenPage: TInputQueryWizardPage;
-
-procedure InitializeWizard;
-begin
-  TokenPage := CreateInputQueryPage(wpSelectTasks,
-    'Actualizaciones automaticas', 'Token de acceso (opcional)',
-    'Si te han dado un token para recibir actualizaciones, pegalo aqui. ' +
-    'Puedes dejarlo vacio: el juego funciona igual, pero no se actualizara solo.');
-  TokenPage.Add('Token:', True);
-end;
-
-procedure CurStepChanged(CurStep: TSetupStep);
-var
-  Token, Dir: String;
-begin
-  if CurStep = ssPostInstall then
-  begin
-    Token := Trim(TokenPage.Values[0]);
-    if Token <> '' then
-    begin
-      Dir := ExpandConstant('{userappdata}\SwarmRemake');
-      ForceDirectories(Dir);
-      { El juego lo guarda protegido con Windows (DPAPI) en su primer arranque y borra este archivo }
-      SaveStringToFile(Dir + '\update_token.txt', Token, False);
-    end;
-  end;
-end;

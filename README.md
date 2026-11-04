@@ -18,11 +18,11 @@ con los **gráficos, sonidos, música, voces e interfaz originales** y los
 
 ## Descargar y jugar
 
-**Windows (recomendado):** ejecuta el instalador `SwarmPython-Setup-X.Y.Z.exe` que te pase el
-equipo del proyecto. No hace falta Python ni permisos de administrador. Si también te dan un
-**token de actualizaciones**, pégalo en el instalador y el juego **se actualizará solo**: cuando
-hay una versión nueva aparece un aviso bajo el menú y con **U** se descarga e instala. Solo
-acepta versiones firmadas por el proyecto.
+**Windows (recomendado):** descarga `SwarmPython-Setup-X.Y.Z.exe` de la última
+[release](https://github.com/XPro-lab/swarm-python-releases/releases/latest) y ejecútalo. No hace
+falta Python ni permisos de administrador. El juego **se actualiza solo**: cuando hay una versión
+nueva aparece un aviso bajo el menú y con **U** se descarga e instala. Solo acepta versiones
+firmadas por el proyecto.
 
 **Desde el código** (Linux, macOS o Windows): doble clic en **`jugar.sh`** o **`jugar.bat`**;
 la primera vez prepara Python y pygame solo. O a mano:
@@ -190,7 +190,7 @@ docs/img/                  imágenes de la documentación (armas/, naves/)
 | Rama | Para qué |
 |---|---|
 | `dev` | Trabajo diario. Cada push pasa las pruebas en GitHub Actions (Linux y Windows). |
-| `main` | Lo publicado. Se actualiza con un *pull request* desde `dev`. Si el merge sube la versión en `swarm/__init__.py`, se publica la release en el repo privado de releases y los juegos instalados se actualizan. |
+| `main` | Lo publicado. Se actualiza con un *pull request* desde `dev`. Si el merge sube la versión en `swarm/__init__.py`, se publica la release en el repo de releases y los juegos instalados se actualizan. |
 
 ```bash
 git switch dev

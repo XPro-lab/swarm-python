@@ -30,7 +30,7 @@
 | 2.7 | Opciones | ✅ | Volumen de música y efectos, pantalla completa (F11), nave indestructible, indicadores, teclas configurables |
 | 2.8 | Mando | ✅ | Juego y menús; conexión en caliente |
 | 2.9 | Ejecutable | ✅ | `swarm_python.spec`, `build.sh` y `build.bat`, con icono propio; lanzadores `jugar.sh` / `jugar.bat` |
-| 2.10 | Git e integración continua | 🟡 | `.gitignore` y GitHub Actions (Linux y Windows) listos. Falta crear el repositorio en GitHub y subirlo. |
+| 2.10 | Git e integración continua | ✅ | Repositorio en GitHub con ramas `main` (publicado) y `dev` (trabajo diario); pruebas en GitHub Actions (Linux y Windows) en cada push y *pull request*; Dependabot |
 
 ## 2b. Versión 2
 
@@ -133,6 +133,7 @@
 | Seguridad de red | ✅ | Solo JSON, límites de tamaño y de mensajes, validación de todo lo recibido (ver ESTANDARES.md) |
 | Probar en varios ordenadores reales | 🟡 | Probado con anfitrión y clientes en el mismo equipo (127.0.0.1) |
 | Unirse a una partida empezada | ⬜ | De momento solo desde la sala |
+| Código de sala seguro | ✅ | 6 caracteres sin confusiones, nunca viaja por la red (reto-respuesta HMAC-SHA256), bloqueo de 1 minuto tras 5 fallos (protocolo 2) |
 
 ## 2i. Naves modeladas y menú original
 
@@ -157,6 +158,20 @@
 | Tabla de armas y objetos con imágenes | ✅ | En el README; imágenes generadas con `tools/make_doc_icons.py` |
 | Multijugador | ✅ | Las mejoras activas y los objetos nuevos viajan por la red (validados) |
 
+## 2k. Instalador, actualizaciones y seguridad
+
+| Tarea | Estado | Notas |
+|---|---|---|
+| Versión única | ✅ | `__version__` en `swarm/__init__.py`; `python main.py --version` |
+| Instalador de Windows | 🟡 | `installer/swarm.iss` (Inno Setup): por usuario, sin administrador, accesos directos, desinstalador, conserva las partidas. Se validará en la primera publicación |
+| Publicación automática | 🟡 | `.github/workflows/release.yml`: al llegar a `main` una versión nueva publica el instalador y el manifiesto firmado en el repo privado de releases. Se validará en la primera publicación |
+| Actualizaciones automáticas | ✅ | `swarm/updater.py`: firma Ed25519, SHA-256, solo versiones mayores, solo HTTPS y dominios de GitHub; aviso en el menú y tecla U. Probado con un GitHub simulado |
+| Herramienta de firma | ✅ | `tools/release.py`: claves, manifiesto firmado y verificación |
+| Seguridad del repositorio | ✅ | Sin datos personales ni rutas locales, correo privado en los commits, `SECURITY.md`, permisos mínimos en los workflows, releases en un repo aparte para que los tokens de los jugadores no lean el código |
+| Compilar con Nuitka | ⬜ | Más difícil de descompilar que PyInstaller |
+| Firma de código de Windows | ⬜ | Quita el aviso de SmartScreen; necesita un certificado de pago |
+| Actualizaciones por diferencias | ⬜ | Descargar solo los archivos que cambian |
+
 ## 3. Ideas para seguir
 
 | # | Idea | Por qué mola | Esfuerzo |
@@ -179,16 +194,9 @@
 | 3.16 | Editor de niveles compatible con los `.ini` | Contenido nuevo | Alto |
 | 3.17 | Cooperativo local para dos jugadores | Jugar con amigos | Alto |
 
-## Para subirlo a GitHub (2.10)
+## Trabajar con el repositorio
 
-```bash
-git init
-git add .
-git commit -m "Swarm Python: versión inicial"
-git branch -M main
-git remote add origin https://github.com/USUARIO/swarm-python.git
-git push -u origin main
-```
-
-Cada tarea nueva en su rama (`git switch -c feature/boids`) y *pull request*:
-GitHub Actions ejecutará las pruebas automáticamente.
+Cada tarea en `dev` (o en una rama propia a partir de `dev`, por ejemplo
+`git switch -c feature/boids dev`) y *pull request* a `main` cuando esté lista: GitHub Actions
+pasa las pruebas. Si el merge sube la versión, se publica sola (ver
+[ACTUALIZACIONES.md](ACTUALIZACIONES.md)).

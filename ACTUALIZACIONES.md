@@ -1,78 +1,137 @@
 # Instalador, actualizaciones y publicación
 
-Cómo se publica una versión y cómo la reciben los jugadores. Diseño y motivos: ver la propuesta
-(documento "SWARM Python: mejoras, instalador, actualizaciones y seguridad").
+Cada vez que llega a `main` una **versión nueva** (`__version__` en `swarm/__init__.py`), GitHub
+Actions publica el instalador firmado en un repositorio **privado de releases**. Los juegos
+instalados lo detectan, comprueban la firma y ofrecen actualizar.
 
 ```
-tú (git push + etiqueta vX.Y.Z)
-  -> GitHub Actions (entorno `release`, con aprobación): tests, PyInstaller, instalador, manifiesto firmado
-  -> repositorio PRIVADO de releases (solo binarios)
-  -> el juego del jugador: comprueba firma + SHA-256 + versión -> instala en silencio
+dev  --pull request-->  main (versión nueva)
+                          -> GitHub Actions: pruebas, ejecutable, instalador, manifiesto FIRMADO
+                          -> release vX.Y.Z en XPro-lab/swarm-python-releases (privado, solo binarios)
+                          -> etiqueta vX.Y.Z en este repositorio (marca la versión como publicada)
+                          -> el juego del jugador (con su token de solo lectura):
+                             firma + SHA-256 + versión mayor -> aviso -> U -> instala
 ```
+
+Hay dos repositorios privados a propósito:
+
+| Repositorio | Contiene | Quién lo lee |
+|---|---|---|
+| `swarm-python` | El código | Solo tú |
+| `swarm-python-releases` | Solo los instaladores firmados | Los jugadores, cada uno con su token de solo lectura |
+
+Así, el token de un jugador no da acceso al código. Además, solo se instala lo que lleva tu
+**firma Ed25519**: la clave privada solo existe como secreto de GitHub Actions. Aunque alguien
+robara un token o tu cuenta, no podría colar una versión.
 
 ## Preparación (una sola vez)
 
-1. **Dos repositorios privados** en tu cuenta de GitHub:
-   - `swarm-python`: este código.
-   - `swarm-python-releases`: solo contendrá las *releases* (instalador + manifiesto). Vacío al crearlo.
-2. **Cuenta**: activa passkey o 2FA. En `swarm-python`: *Settings → Code security*: *secret scanning* y
-   *push protection*; *Settings → Branches*: protege `main`.
-3. **Claves de firma** (en tu PC, una vez):
-   ```
-   python tools/release.py keygen --private-out clave_privada.txt
-   ```
-   - Pega la **pública** que imprime en `swarm/update_config.py` (`PUBLIC_KEY`) y escribe ahí
-     `REPO = "TU_USUARIO/swarm-python-releases"`.
-   - Copia el contenido de `clave_privada.txt` al secreto `SWARM_SIGNING_KEY` y **borra el archivo**.
-     La clave privada no debe existir en ningún otro sitio.
-4. **Entorno `release`** en `swarm-python` (*Settings → Environments → New environment*):
-   - *Required reviewers*: tú mismo (cada publicación pide tu aprobación).
-   - Secreto `SWARM_SIGNING_KEY` (la clave privada).
-   - Secreto `RELEASES_REPO_TOKEN`: token de GitHub *fine-grained*, limitado **solo** a
-     `swarm-python-releases`, permiso *Contents: Read and write*, con caducidad.
-   - Variable `RELEASES_REPO` = `TU_USUARIO/swarm-python-releases`.
+### 1. Claves de firma
 
-## Publicar una versión
+En tu ordenador, desde la carpeta del proyecto:
 
-1. Sube `__version__` en `swarm/__init__.py` (por ejemplo `1.1.0`) y haz commit.
-2. `git tag v1.1.0` y `git push origin main v1.1.0`.
-3. Aprueba el workflow *release* en GitHub. Al terminar, la release `v1.1.0` aparece en
-   `swarm-python-releases` con `SwarmPython-Setup-1.1.0.exe`, `manifest.json` y `manifest.sig`.
+```
+python tools/release.py keygen --private-out ..\clave_privada.txt
+```
 
-Para probar el instalador en tu PC sin GitHub: `build.bat` (necesita Inno Setup 6) deja
-`dist\SwarmPython-Setup-X.Y.Z.exe`.
+- La **pública** va en `swarm/update_config.py` (`PUBLIC_KEY = "..."`). Si ya no la tienes en
+  pantalla: `python tools/release.py pubkey --private-file ..\clave_privada.txt`.
+- La **privada** va al secreto `SWARM_SIGNING_KEY` del paso 3. Después, **borra el archivo**.
+
+### 2. Repositorio de releases
+
+Crea `XPro-lab/swarm-python-releases`: **privado** y marcando *Add a README file* (GitHub necesita
+al menos un commit para crear releases).
+
+### 3. Entorno `release` en `swarm-python`
+
+*Settings → Environments → release*:
+
+| Qué | Valor |
+|---|---|
+| Secreto `SWARM_SIGNING_KEY` | La clave privada |
+| Secreto `RELEASES_REPO_TOKEN` | Token *fine-grained* (ver abajo) para publicar en el repo de releases |
+| *Deployment branches* (opcional) | Solo `main` |
+| *Required reviewers* (opcional) | Tú, para aprobar cada publicación |
+
+**Token para publicar** (`RELEASES_REPO_TOKEN`): en tu cuenta, *Settings → Developer settings →
+Personal access tokens → Fine-grained tokens → Generate new token*:
+- *Resource owner*: `XPro-lab`.
+- *Repository access*: *Only select repositories* → `swarm-python-releases`.
+- *Permissions → Repository → Contents*: **Read and write**.
+- Con caducidad (por ejemplo, 1 año). Cuando caduque, crea otro y sustituye el secreto.
+
+### 4. Protección de `main` y seguridad
+
+En `swarm-python`, *Settings*:
+- *Branches*: regla para `main` con *Require a pull request before merging* y *Require status
+  checks* (`tests`).
+- *Code security*: *Secret scanning* y *Push protection* (si tu plan los ofrece en repos
+  privados) y *Dependabot alerts*.
 
 ## Dar acceso a un jugador
 
-1. En GitHub: *Settings → Developer settings → Fine-grained tokens*. Un token **por jugador**, solo sobre
-   `swarm-python-releases`, permiso *Contents: Read-only*, con caducidad. Si alguien deja el grupo, revoca
-   solo el suyo.
-2. El jugador lo pega en el instalador (página "Token de acceso") o, después, guarda el texto en
-   `%APPDATA%\SwarmRemake\update_token.txt`. En el siguiente arranque el juego lo guarda protegido con
-   Windows (DPAPI) y borra el `.txt`.
-3. Sin token el juego funciona igual; simplemente no busca actualizaciones.
+1. Crea un token *fine-grained* **por jugador**:
+   - *Resource owner*: `XPro-lab`.
+   - *Only select repositories* → `swarm-python-releases`.
+   - *Contents*: **Read-only**.
+   - Con caducidad.
+2. Pásale el instalador y su token. El instalador tiene una página "Token de acceso" para pegarlo.
+   También puede guardarlo después como texto en `%APPDATA%\SwarmRemake\update_token.txt`.
+3. En el siguiente arranque, el juego guarda el token protegido con Windows (DPAPI) y borra el
+   `.txt`.
+4. Si alguien deja el grupo, revoca solo su token.
+
+Sin token el juego funciona igual, pero no se actualiza solo.
+
+## Publicar una versión
+
+1. En `dev`, sube la versión en `swarm/__init__.py` (por ejemplo, de `1.0.0` a `1.1.0`).
+2. Abre un *pull request* de `dev` a `main`. Cuando las pruebas estén en verde, haz merge.
+3. GitHub Actions (workflow *release*) ve que la etiqueta `v1.1.0` no existe. Entonces publica la
+   release en `swarm-python-releases` y crea la etiqueta aquí. Si configuraste *Required
+   reviewers*, te pedirá aprobarlo.
+4. Los jugadores ven el aviso la próxima vez que abran el juego.
+
+Si la versión no cambia, el merge no publica nada. También se puede lanzar a mano desde
+*Actions → release → Run workflow*.
+
+Para probar el instalador en tu PC sin publicar nada: `build.bat` (necesita Inno Setup 6) deja
+`dist\SwarmPython-Setup-X.Y.Z.exe`.
 
 ## Qué hace el juego al arrancar
 
-Solo en el juego instalado (ejecutable de Windows) y con `update_config.py` rellenado. En segundo plano:
-pide la última release, comprueba la firma Ed25519 del manifiesto, rechaza versiones iguales o inferiores
-y, si hay una nueva, muestra un aviso bajo el menú. **U** (o clic) descarga; cuando está lista, **U**
-instala y reinicia. Una firma inválida muestra "Actualización rechazada" (puede ser una manipulación).
-El token solo se envía a `api.github.com`; nunca a la descarga firmada.
+Solo en el juego instalado (ejecutable de Windows), con `PUBLIC_KEY` rellenada y con token. En
+segundo plano:
+
+1. Pregunta a GitHub por la última release del repo de releases. El token solo se envía a
+   `api.github.com`.
+2. Descarga `manifest.json` y `manifest.sig` y comprueba la firma con la clave pública.
+3. Rechaza versiones iguales o inferiores a la instalada.
+4. Muestra el aviso. **U** descarga el instalador y comprueba su SHA-256. **U** otra vez lo
+   ejecuta en silencio y el juego se reinicia con la versión nueva.
+
+Las partidas guardadas (`%APPDATA%\SwarmRemake`) no se tocan.
 
 ## Si algo falla
 
 | Síntoma | Causa probable |
 |---|---|
-| No aparece ningún aviso | Sin token, sin red, `update_config.py` vacío, o ya tienes la última versión |
-| "Actualización rechazada: la firma del manifiesto no es válida" | Clave pública distinta de la que firmó, o manifiesto alterado |
-| El workflow falla en "La etiqueta coincide…" | La etiqueta `vX.Y.Z` no coincide con `__version__` |
-| SmartScreen avisa al instalar | El instalador no tiene firma de código (Authenticode); opcional |
+| No aparece ningún aviso | Sin Internet, sin token, token caducado o revocado, `PUBLIC_KEY` vacía, o ya tienes la última versión |
+| "Actualización rechazada: la firma del manifiesto no es válida" | La clave pública del juego no corresponde a la que firmó, o alguien manipuló la release |
+| El workflow falla en "Manifiesto firmado" | Falta el secreto `SWARM_SIGNING_KEY` en el entorno `release` |
+| El workflow falla en "Publicar en el repositorio de releases" | Falta `RELEASES_REPO_TOKEN`, ha caducado, o no tiene *Contents: Read and write* sobre `swarm-python-releases` |
+| El merge a `main` no publica nada | La versión de `swarm/__init__.py` no ha cambiado (esa etiqueta ya existe) |
+| SmartScreen avisa al instalar | El instalador no tiene firma de código de Windows (Authenticode); es opcional y de pago |
 
-## Pendiente / limitaciones conocidas
+## Si algún día lo haces público
 
-- El instalador `.iss` y el workflow se han escrito pero **no se han ejecutado todavía**: la primera
-  publicación de prueba (`v1.0.0`) los validará.
-- La descarga es el instalador completo (~60–80 MB). Más adelante se puede pasar a diferencias por archivo.
-- El token queda protegido por DPAPI en Windows; en otros sistemas, con permisos `0600`.
-- Fijar las acciones de GitHub por hash de commit (Dependabot propondrá las versiones).
+Si haces públicos los dos repos, los jugadores ya no necesitan token: el juego lee las releases
+públicas sin él. Ten en cuenta que `assets/` contiene los recursos del juego original de
+Reflexive Entertainment.
+
+## Pendiente y limitaciones
+
+- El instalador y el workflow *release* se validarán con la primera publicación real.
+- Cada actualización descarga el instalador completo (unos 60–80 MB).
+- Fijar las acciones de GitHub por hash de commit.

@@ -1,36 +1,63 @@
 name: release
 
-# Publica una version: etiqueta vX.Y.Z -> tests, ejecutable, instalador, manifiesto firmado y subida
-# al repositorio PRIVADO de releases. Ver ACTUALIZACIONES.md.
+# Publica una versión AUTOMÁTICAMENTE cuando llega a `main` un commit con una versión nueva en
+# swarm/__init__.py (__version__). Si la etiqueta vX.Y.Z ya existe en este repositorio, no hace nada.
+#
+# El instalador firmado se publica en el repositorio PRIVADO de releases (solo binarios), para que
+# el token de solo lectura de cada jugador no dé acceso a este código. Ver ACTUALIZACIONES.md.
 on:
   push:
-    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+    branches: [main]
+  workflow_dispatch:                  # también a mano, desde la pestaña Actions
 
 permissions:
-  contents: read                      # el workflow solo lee este repositorio
+  contents: read                      # por defecto solo lectura
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  RELEASES_REPO: XPro-lab/swarm-python-releases
 
 jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      publicar: ${{ steps.v.outputs.publicar }}
+    steps:
+      # TODO endurecimiento: fijar las acciones por hash de commit (Dependabot propone las versiones)
+      - uses: actions/checkout@v4
+      - id: v
+        name: ¿Hay una versión nueva?
+        run: |
+          VERSION=$(python3 -c "import swarm; print(swarm.__version__)")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "v$VERSION ya está publicada: nada que hacer"
+            echo "publicar=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Nueva versión: v$VERSION"
+            echo "publicar=true" >> "$GITHUB_OUTPUT"
+          fi
+
   publicar:
+    needs: comprobar
+    if: needs.comprobar.outputs.publicar == 'true'
     runs-on: windows-latest
-    environment: release              # secretos del entorno + aprobacion manual (configurala en GitHub)
+    environment: release              # secretos de firma y de publicación; puedes exigir tu aprobación
+    permissions:
+      contents: write                 # solo para crear la etiqueta vX.Y.Z en este repositorio
     env:
+      VERSION: ${{ needs.comprobar.outputs.version }}
       SDL_VIDEODRIVER: dummy
       SDL_AUDIODRIVER: dummy
     steps:
-      # TODO endurecimiento: fijar estas acciones por hash de commit (Dependabot lo propone solo)
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: La etiqueta coincide con swarm/__init__.py
-        shell: bash
-        run: |
-          VERSION=$(python -c "import swarm; print(swarm.__version__)")
-          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
-            echo "La etiqueta $GITHUB_REF_NAME no coincide con la version $VERSION del codigo"; exit 1
-          fi
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m pytest -q
@@ -51,12 +78,17 @@ jobs:
           SWARM_SIGNING_KEY: ${{ secrets.SWARM_SIGNING_KEY }}
         run: python tools/release.py manifest --installer "dist/SwarmPython-Setup-$VERSION.exe" --notes "Swarm Python $VERSION" --out dist
 
-      - name: Subir al repositorio de releases
+      - name: Publicar en el repositorio de releases
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}     # token con Contents: write SOLO en el repo de releases
-          RELEASES_REPO: ${{ vars.RELEASES_REPO }}
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}     # Contents: Read and write SOLO en el repo de releases
         run: |
           gh release create "v$VERSION" \
             "dist/SwarmPython-Setup-$VERSION.exe" dist/manifest.json dist/manifest.sig \
             --repo "$RELEASES_REPO" --title "Swarm Python $VERSION" --notes "Swarm Python $VERSION"
+
+      - name: Marcar la versión como publicada
+        shell: bash
+        run: |
+          git tag "v$VERSION" "$GITHUB_SHA"
+          git push origin "v$VERSION"

@@ -1,16 +1,19 @@
-"""Actualizaciones automáticas desde un repositorio privado de GitHub.
+"""Actualizaciones automáticas desde las releases de GitHub del repositorio principal.
 
 Flujo (todo en segundo plano; sin red o sin configurar, el juego funciona igual):
 
-1. Pide a GitHub la última *release* del repositorio de publicaciones (con un token de solo lectura).
+1. Pide a GitHub la última *release* del repositorio (público: sin token; si algún día fuera
+   privado, con un token de solo lectura opcional, ver ACTUALIZACIONES.md).
 2. Descarga `manifest.json` y `manifest.sig` y comprueba la firma Ed25519 con la clave pública
    fijada en `update_config.py`. Un manifiesto sin firma válida se rechaza y se avisa.
 3. Rechaza versiones iguales o inferiores a la instalada (anti-rollback).
 4. Si el jugador acepta, descarga el instalador y comprueba tamaño y SHA-256 contra el manifiesto firmado.
 5. Lanza el instalador en modo silencioso (con argumentos fijos, sin shell) y el juego se cierra.
 
-Seguridad: el token solo se envía a api.github.com; las redirecciones a la descarga firmada se
-siguen a mano, solo por HTTPS y solo hacia dominios de GitHub, y sin reenviar el token.
+Seguridad: aunque el repositorio sea público, solo se instala lo firmado con la clave privada
+(que no está en el repositorio): ni quien robe la cuenta de GitHub puede colar una versión.
+Las redirecciones se siguen a mano, solo por HTTPS y solo hacia dominios de GitHub; el token
+(si lo hay) solo se envía a api.github.com.
 Este es el único módulo de `swarm/` que puede usar `subprocess` (lo vigila tests/test_security.py).
 """
 from __future__ import annotations
@@ -137,16 +140,28 @@ def file_ok(path: str, m: Manifest) -> bool:
         return False
 
 
-def asset_url(release, name: str, repo: str) -> str:
-    """URL de la API de un archivo de la release; solo se aceptan las del propio repositorio."""
+def asset_url(release, name: str, repo: str, api: bool = True) -> str:
+    """URL de un archivo de la release; solo se aceptan las del propio repositorio.
+
+    api=True: URL de la API (necesaria con token, repositorio privado).
+    api=False: enlace de descarga normal (repositorio público: no gasta consultas a la API).
+    """
     assets = release.get("assets") if isinstance(release, dict) else None
     if not isinstance(assets, list):
         raise UpdateError("respuesta de GitHub no válida")
-    prefix = f"https://{API_HOST}/repos/{repo}/releases/assets/".lower()
     for a in assets:
-        if isinstance(a, dict) and a.get("name") == name:
-            url = a.get("url")
+        if not (isinstance(a, dict) and a.get("name") == name):
+            continue
+        if api:
+            url, prefix = a.get("url"), f"https://{API_HOST}/repos/{repo}/releases/assets/".lower()
             if isinstance(url, str) and url.lower().startswith(prefix) and url[len(prefix):].isdigit():
+                return url
+        else:
+            url = a.get("browser_download_url")
+            prefix = f"https://github.com/{repo}/releases/download/".lower()
+            rest = url[len(prefix):] if isinstance(url, str) and url.lower().startswith(prefix) else ""
+            tag, _, file = rest.partition("/")
+            if tag and file == name and re.fullmatch(r"v?\d{1,4}\.\d{1,4}\.\d{1,4}", tag):
                 return url
     raise UpdateError(f"falta {name} en la release")
 
@@ -228,7 +243,7 @@ def host_allowed(url: str, first_hop: bool) -> bool:
     if p.scheme != "https" or p.username or p.password:
         return False
     if first_hop:
-        return host == API_HOST
+        return host in (API_HOST, "github.com")
     return any(host == s or host.endswith("." + s) for s in DOWNLOAD_HOST_SUFFIXES)
 
 
@@ -246,7 +261,7 @@ class GitHubClient:
             if not host_allowed(url, first_hop=hop == 0):
                 raise UpdateError("dirección de descarga no permitida")
             headers = {"Accept": accept, "User-Agent": "SwarmPython-Updater", "X-GitHub-Api-Version": "2022-11-28"}
-            if (urllib.parse.urlsplit(url).hostname or "").lower() == API_HOST:
+            if self._token and (urllib.parse.urlsplit(url).hostname or "").lower() == API_HOST:
                 headers["Authorization"] = "Bearer " + self._token
             req = urllib.request.Request(url, headers=headers)             # noqa: S310 (https comprobado arriba)
             try:
@@ -387,18 +402,16 @@ class Updater:
         self._set("checking")
         try:
             cleanup(self.dir, self.current)
-            token = load_token(self.data_dir)
-            if not token:
-                self._set("disabled")
-                return
+            token = load_token(self.data_dir) or ""          # opcional: solo para repositorios privados
+            api = bool(token)
             client = self._client = self._client_factory(self.repo, token)
             release = client.latest_release()
-            data = client.get_bytes(asset_url(release, "manifest.json", self.repo), MAX_MANIFEST_BYTES)
-            sig = client.get_bytes(asset_url(release, "manifest.sig", self.repo), MAX_SIG_BYTES).decode("ascii")
+            data = client.get_bytes(asset_url(release, "manifest.json", self.repo, api), MAX_MANIFEST_BYTES)
+            sig = client.get_bytes(asset_url(release, "manifest.sig", self.repo, api), MAX_SIG_BYTES).decode("ascii")
             if not verify_signature(data, sig, self.public_key):
                 raise SignatureError("la firma del manifiesto no es válida")
             manifest = parse_manifest(data, self.current)
-            self._installer_url = asset_url(release, manifest.installer, self.repo)
+            self._installer_url = asset_url(release, manifest.installer, self.repo, api)
             self.manifest = manifest
             self._set("available")
         except NotNewer:

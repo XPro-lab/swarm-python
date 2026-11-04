@@ -77,9 +77,10 @@ Normas:
 
 ## 4. Seguridad
 
-Swarm Python es un juego local sin conexión a Internet. Lo que puede venir "de
-fuera" son **archivos**: el guardado, los parámetros, los niveles y los recursos,
-que cualquiera puede editar o sustituir, y el **ejecutable**, que se reparte.
+Swarm Python se conecta a Internet solo para buscar actualizaciones (releases privadas de GitHub) y a la red local
+para el multijugador. Lo demás que puede venir "de fuera" son **archivos**: el guardado, los
+parámetros, los niveles y los recursos, que cualquiera puede editar o sustituir, y el
+**ejecutable**, que se reparte. Cómo avisar de un fallo: [SECURITY.md](SECURITY.md).
 
 | Riesgo | Medida |
 |---|---|
@@ -91,17 +92,22 @@ que cualquiera puede editar o sustituir, y el **ejecutable**, que se reparte.
 | Nombres de recursos con `../` o rutas absolutas (p. ej. una voz en un `.ini`) | `safe_name()`: nunca se abre nada fuera de `assets/` |
 | Mensajes de red de otros ordenadores (LAN) | `net.py`: solo JSON, mensajes de 512 KB como máximo, límite de mensajes por segundo, versión de protocolo, **código de sala** de 6 caracteres que nunca viaja por la red (reto-respuesta con HMAC-SHA256), bloqueo de 1 minuto tras 5 fallos desde una IP, 4 jugadores como máximo, 5 s para presentarse; todo lo recibido se valida (tipos, rangos, nombres de recursos) también en el cliente |
 | Anuncios falsos de salas | Se ignoran los que no son del juego o pasan de 1 KB; nunca se conecta solo a una sala |
-| Ejecutar código a partir de datos | Prohibido `eval`, `exec`, `pickle`, `os.system`, `subprocess` en el juego (prueba automática) |
+| Actualización falsa (cuenta de GitHub robada, red manipulada, versión antigua con fallos) | `updater.py`: el manifiesto debe estar **firmado con Ed25519** (la clave privada solo es un secreto de GitHub Actions; la pública va fijada en `update_config.py`), el instalador debe coincidir en SHA-256 y tamaño, la versión debe ser **mayor** que la instalada, solo HTTPS y solo dominios de GitHub, el instalador se vuelve a comprobar justo antes de ejecutarlo |
+| Ejecutar código a partir de datos | Prohibido `eval`, `exec`, `pickle`, `os.system` en el juego; `subprocess` solo en `updater.py`, con una única llamada con lista de argumentos y sin shell (pruebas automáticas) |
+| Datos personales o secretos en el repositorio | `.gitignore` excluye entornos, rutas locales, registros, claves y tokens; los commits usan el correo privado de GitHub |
+| Token de un jugador robado | Solo lee el repositorio de releases (instaladores), nunca el código; caduca y se revoca por jugador; en el PC se guarda protegido con DPAPI |
 | Escritura a medias del guardado (corte de luz) | Se escribe en `save.json.tmp` y se renombra (operación atómica) |
 | Dependencias con fallos conocidos | `requirements.txt` acota versiones (`pygame-ce>=2.4,<3`); `pip-audit` en CI |
 | Código inseguro | `bandit` en CI |
-| Ejecutable modificado por el camino | `SHA256SUMS.txt` junto al ejecutable (`tools/checksums.py`) |
+| Ejecutable modificado por el camino | `SHA256SUMS.txt` junto al ejecutable (`tools/checksums.py`) y manifiesto firmado en cada release |
+| Publicación desde una rama sin revisar | Solo publica `main`; `dev` para el trabajo diario; workflows con permisos mínimos y el secreto de firma en el entorno `release` |
 
 Pendiente:
 
 - Firmar el ejecutable de Windows (necesita un certificado de firma de código).
   Sin firma, SmartScreen avisa la primera vez.
 - Instalar dependencias con huellas fijas (`pip install --require-hashes`).
+- Fijar las acciones de GitHub por hash de commit (Dependabot ya vigila sus versiones).
 - `jugar.bat` descarga `get-pip.py` por HTTPS cuando el Python no trae `pip`
   (p. ej. Laragon): sería más seguro incluirlo en el proyecto.
 - Hacer obligatorios `bandit` y `pip-audit` en CI cuando estén limpios.

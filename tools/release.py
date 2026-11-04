@@ -1,6 +1,7 @@
 """Herramientas de publicación: claves de firma, manifiesto firmado y verificación.
 
     python tools/release.py keygen --private-out clave_privada.txt
+    python tools/release.py pubkey --private-file clave_privada.txt
     python tools/release.py manifest --installer dist/SwarmPython-Setup-1.2.0.exe --out dist
     python tools/release.py verify --manifest dist/manifest.json --sig dist/manifest.sig --public-key BASE64
 
@@ -22,8 +23,13 @@ from swarm import updater  # noqa: E402
 
 
 def _crypto():
-    from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    try:
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    except ImportError:
+        print("Falta la librería cryptography. Instálala con:\n    pip install cryptography\n"
+              "(o todo lo de desarrollo: pip install -r requirements-dev.txt)", file=sys.stderr)
+        sys.exit(1)
     return serialization, Ed25519PrivateKey
 
 
@@ -46,6 +52,15 @@ def cmd_keygen(args) -> int:
     print(f"Clave PRIVADA guardada en {args.private_out}")
     print("  -> pega su contenido en el secreto SWARM_SIGNING_KEY (entorno `release` de GitHub) y BORRA el archivo.")
     print("Clave PÚBLICA (ponla en swarm/update_config.py -> PUBLIC_KEY):")
+    print(_public_b64(key))
+    return 0
+
+
+def cmd_pubkey(args) -> int:
+    """Vuelve a mostrar la clave pública a partir del archivo de la privada (no muestra la privada)."""
+    _, Ed25519PrivateKey = _crypto()
+    with open(args.private_file, encoding="ascii") as f:
+        key = Ed25519PrivateKey.from_private_bytes(base64.b64decode(f.read().strip(), validate=True))
     print(_public_b64(key))
     return 0
 
@@ -100,6 +115,9 @@ def main(argv=None) -> int:
     k = sub.add_parser("keygen", help="genera el par de claves Ed25519")
     k.add_argument("--private-out", required=True)
     k.set_defaults(fn=cmd_keygen)
+    pk = sub.add_parser("pubkey", help="muestra la clave pública de un archivo de clave privada")
+    pk.add_argument("--private-file", required=True)
+    pk.set_defaults(fn=cmd_pubkey)
     m = sub.add_parser("manifest", help="crea y firma manifest.json")
     m.add_argument("--installer", required=True)
     m.add_argument("--notes", default="")

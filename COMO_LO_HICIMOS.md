@@ -695,6 +695,60 @@ pasar el ratón o al pulsar. Ahora el menú usa esas piezas:
 - Botones y ventanas se estiran "por segmentos" (*9-slice*): esquinas intactas,
   bordes estirados en una dirección y centro en las dos.
 
+## 19. Instalador y actualizaciones que no se pueden falsificar
+
+Para repartir el juego a gente sin Python ya teníamos el ejecutable de PyInstaller. Faltaban dos
+cosas: instalarlo como cualquier programa de Windows y que se actualizara solo.
+
+### El instalador
+
+`installer/swarm.iss` es una receta de **Inno Setup**: mete la carpeta del ejecutable en un único
+`SwarmPython-Setup-X.Y.Z.exe`. Se instala solo para el usuario (en `%LOCALAPPDATA%\Programs`), así
+que no pide permisos de administrador y funciona en los ordenadores del aula. Un identificador
+fijo (`AppId`) hace que una versión nueva sustituya a la anterior sin tocar las partidas.
+
+### Publicar sin tocar nada
+
+La versión vive en un solo sitio: `__version__` en `swarm/__init__.py`. Cuando llega a `main` un
+commit con una versión que todavía no tiene etiqueta, el workflow `release.yml` pasa las pruebas,
+crea el ejecutable y el instalador, escribe un `manifest.json` (versión, nombre, tamaño y SHA-256
+del instalador), lo **firma** y lo publica todo como *release* en un segundo repositorio privado
+que solo contiene instaladores. Cada jugador tiene un token de solo lectura de ese repositorio,
+así que su token no da acceso al código.
+
+### Por qué hace falta una firma
+
+Descargar un `.exe` de Internet y ejecutarlo es justo lo que haría un virus. Con HTTPS sabemos
+que hablamos con GitHub, pero no quién subió el archivo: si alguien consiguiera publicar en el
+repositorio, todos los jugadores instalarían lo que quisiera. Por eso cada versión se firma con
+**Ed25519**: la clave privada solo existe como secreto de GitHub Actions y la pública va dentro
+del juego (`swarm/update_config.py`). El juego (`swarm/updater.py`) solo acepta un manifiesto si
+la firma cuadra, si la versión es **mayor** que la instalada (así nadie puede "actualizar" a una
+versión antigua con fallos) y si el instalador descargado tiene exactamente el tamaño y la huella
+del manifiesto. Lo vuelve a comprobar justo antes de ejecutarlo.
+
+Detalles que dieron guerra:
+
+- Las descargas de GitHub redirigen a otro dominio. `urllib` reenvía las cabeceras en las
+  redirecciones, así que las seguimos a mano: solo HTTPS, solo dominios de GitHub y sin reenviar
+  credenciales.
+- El juego tenía una prueba que prohíbe `subprocess`. El actualizador lo necesita para lanzar el
+  instalador, así que la excepción es solo para `updater.py`, con una única llamada con lista de
+  argumentos y sin shell, y otra prueba lo vigila.
+- Todo ocurre en un hilo aparte: sin Internet, o si GitHub falla, el juego ni se entera.
+
+Las pruebas (`tests/test_updater.py`) usan un GitHub simulado: manifiestos firmados con otra
+clave, instaladores cambiados después de descargarlos, versiones antiguas bien firmadas,
+direcciones de otros dominios...
+
+### El código de sala, sin enviarlo
+
+En la LAN, el código de sala de 4 cifras viajaba tal cual por la red y se podía adivinar probando
+las 10 000 combinaciones. Ahora tiene 6 caracteres de un alfabeto sin letras que se confundan
+(sin I, O, 0 ni 1), el anfitrión manda un número aleatorio (reto) y el cliente responde con un
+HMAC-SHA256 del reto usando el código como clave: demuestra que lo sabe sin enviarlo. Cinco
+fallos seguidos desde el mismo equipo lo bloquean un minuto.
+
 ## Créditos
 
 - Juego original: **Swarm Gold** © Reflexive Entertainment.

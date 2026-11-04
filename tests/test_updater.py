@@ -100,6 +100,7 @@ def test_notas_se_limpian():
     ("https://objects.githubusercontent.com/abc?sig=1", False, True),
     ("https://release-assets.githubusercontent.com/abc", False, True),
     ("https://github.com/a/b/x", False, True),
+    ("https://github.com/a/b/releases/download/v1.0.0/manifest.json", True, True),   # repo público
     ("https://evilgithub.com/x", False, False),
     ("https://githubusercontent.com.evil.example/x", False, False),
     ("https://objects.githubusercontent.com/abc", True, False),       # el primer salto solo puede ser la API
@@ -118,6 +119,19 @@ def test_url_de_archivo_debe_ser_del_propio_repo():
             U.asset_url(rel, name, REPO)
     with pytest.raises(U.UpdateError):
         U.asset_url({"assets": "mal"}, "manifest.json", REPO)
+
+
+def test_enlace_publico_debe_ser_del_propio_repo():
+    dl = f"https://github.com/{REPO}/releases/download/"
+    rel = {"assets": [{"name": "manifest.json", "browser_download_url": dl + "v1.1.0/manifest.json"},
+                      {"name": "manifest.sig", "browser_download_url": "https://github.com/otro/repo/releases/download/v1.1.0/manifest.sig"},
+                      {"name": "a.exe", "browser_download_url": dl + "v1.1.0/../../a.exe"},
+                      {"name": "b.exe", "browser_download_url": dl + "v1.1.0/otro.exe"},
+                      {"name": "c.exe", "browser_download_url": "http://github.com/" + REPO + "/releases/download/v1.1.0/c.exe"}]}
+    assert U.asset_url(rel, "manifest.json", REPO, api=False) == dl + "v1.1.0/manifest.json"
+    for name in ("manifest.sig", "a.exe", "b.exe", "c.exe", "no-existe"):
+        with pytest.raises(U.UpdateError):
+            U.asset_url(rel, name, REPO, api=False)
 
 
 # ------------------------------------------------------------------ token
@@ -148,8 +162,11 @@ class FakeClient:
     release: dict = {}
     boom: Exception | None = None
 
+    last_token = None
+
     def __init__(self, repo, token):
         self.repo, self.token = repo, token
+        FakeClient.last_token = token
 
     def latest_release(self):
         if self.boom:
@@ -171,18 +188,26 @@ class FakeClient:
 
 
 def _setup(tmp_path, monkeypatch, *, version="1.1.0", installer=b"instalador de prueba", sign_with=None,
-           current="1.0.0", tamper_installer=False):
-    monkeypatch.setenv("SWARM_UPDATE_TOKEN", "github_pat_" + "B" * 40)
+           current="1.0.0", tamper_installer=False, token=False):
+    """Por defecto como el juego real: repositorio público, sin token."""
+    if token:
+        monkeypatch.setenv("SWARM_UPDATE_TOKEN", "github_pat_" + "B" * 40)
+    else:
+        monkeypatch.delenv("SWARM_UPDATE_TOKEN", raising=False)
     k, pub = _keys()
     data = _manifest(version, installer)
     sig = _sign(sign_with or k, data)
     name = f"SwarmPython-Setup-{version}.exe"
-    FakeClient.release = {"assets": [{"name": "manifest.json", "url": API + "1"},
-                                     {"name": "manifest.sig", "url": API + "2"},
-                                     {"name": name, "url": API + "3"}]}
-    FakeClient.files = {API + "1": data, API + "2": sig.encode(),
-                        API + "3": installer + (b"!" if tamper_installer else b"")}
+    dl = f"https://github.com/{REPO}/releases/download/v{version}/"
+    FakeClient.release = {"assets": [
+        {"name": "manifest.json", "url": API + "1", "browser_download_url": dl + "manifest.json"},
+        {"name": "manifest.sig", "url": API + "2", "browser_download_url": dl + "manifest.sig"},
+        {"name": name, "url": API + "3", "browser_download_url": dl + name}]}
+    inst = installer + (b"!" if tamper_installer else b"")
+    FakeClient.files = {API + "1": data, API + "2": sig.encode(), API + "3": inst,
+                        dl + "manifest.json": data, dl + "manifest.sig": sig.encode(), dl + name: inst}
     FakeClient.boom = None
+    FakeClient.last_token = None
     return U.Updater(str(tmp_path), client_factory=FakeClient, current=current, repo=REPO, public_key=pub, enabled=True)
 
 
@@ -257,11 +282,22 @@ def test_error_inesperado_no_rompe_el_hilo(tmp_path, monkeypatch):
     assert up.state == "check_failed"
 
 
-def test_sin_token_o_sin_configurar_queda_desactivado(tmp_path, monkeypatch):
-    monkeypatch.delenv("SWARM_UPDATE_TOKEN", raising=False)
-    up = U.Updater(str(tmp_path), client_factory=FakeClient, repo=REPO, public_key=_keys()[1], enabled=True)
+def test_repo_publico_sin_token_usa_enlaces_de_descarga(tmp_path, monkeypatch):
+    up = _setup(tmp_path, monkeypatch)
     up._check()
-    assert up.state == "disabled"
+    assert up.state == "available" and FakeClient.last_token == ""
+    assert up._installer_url.startswith(f"https://github.com/{REPO}/releases/download/v1.1.0/")
+
+
+def test_con_token_usa_la_api(tmp_path, monkeypatch):
+    up = _setup(tmp_path, monkeypatch, token=True)
+    up._check()
+    assert up.state == "available" and FakeClient.last_token.startswith("github_pat_")
+    assert up._installer_url.startswith(API)
+
+
+def test_sin_configurar_queda_desactivado(tmp_path, monkeypatch):
+    monkeypatch.delenv("SWARM_UPDATE_TOKEN", raising=False)
     assert U.Updater(str(tmp_path), repo="", public_key="", enabled=True).state == "disabled"
     assert U.Updater(str(tmp_path), repo="malo", public_key="x", enabled=True).state == "disabled"
     up2 = U.Updater(str(tmp_path))                                         # en desarrollo (sin congelar) no hace nada
@@ -321,3 +357,5 @@ def test_release_py_keygen_no_sobrescribe(tmp_path, capsys):
     pub = capsys.readouterr().out.strip().splitlines()[-1]
     assert len(base64.b64decode(pub)) == 32 and len(base64.b64decode(p.read_text().strip())) == 32
     assert release.main(["keygen", "--private-out", str(p)]) == 1
+    assert release.main(["pubkey", "--private-file", str(p)]) == 0
+    assert capsys.readouterr().out.strip() == pub                   # la misma pública, sin mostrar la privada

@@ -16,10 +16,16 @@ con los **gráficos, sonidos, música, voces e interfaz originales** y los
   <img src="docs/img/opciones.png" width="400" alt="Opciones">
 </p>
 
-## Empezar
+## Descargar y jugar
 
-Doble clic en **`jugar.sh`** (Linux/macOS) o **`jugar.bat`** (Windows): la
-primera vez prepara Python y pygame solo. O a mano:
+**Windows (recomendado):** ejecuta el instalador `SwarmPython-Setup-X.Y.Z.exe` que te pase el
+equipo del proyecto. No hace falta Python ni permisos de administrador. Si también te dan un
+**token de actualizaciones**, pégalo en el instalador y el juego **se actualizará solo**: cuando
+hay una versión nueva aparece un aviso bajo el menú y con **U** se descarga e instala. Solo
+acepta versiones firmadas por el proyecto.
+
+**Desde el código** (Linux, macOS o Windows): doble clic en **`jugar.sh`** o **`jugar.bat`**;
+la primera vez prepara Python y pygame solo. O a mano:
 
 ```bash
 python3 -m venv .venv
@@ -28,11 +34,13 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Para repartirlo sin que haga falta Python: `./build.sh` o `build.bat` crean un
-ejecutable con icono (ver [INSTALACION.md](INSTALACION.md#a-el-ejecutable-qué-es-y-cómo-se-crea)).
-
-Instrucciones detalladas y solución de problemas: **[INSTALACION.md](INSTALACION.md)**.
-Cómo se hizo (ingeniería inversa, arquitectura, pruebas): **[COMO_LO_HICIMOS.md](COMO_LO_HICIMOS.md)**.
+| Documento | Para qué |
+|---|---|
+| [INSTALACION.md](INSTALACION.md) | Instalación detallada, ejecutable, LAN y solución de problemas |
+| [ACTUALIZACIONES.md](ACTUALIZACIONES.md) | Cómo se publica una versión y cómo se actualiza el juego |
+| [COMO_LO_HICIMOS.md](COMO_LO_HICIMOS.md) | Ingeniería inversa, arquitectura y pruebas |
+| [MEJORAS.md](MEJORAS.md) | Estado de las mejoras e ideas |
+| [ESTANDARES.md](ESTANDARES.md) · [SECURITY.md](SECURITY.md) | Normas, rendimiento y seguridad |
 
 ## Cómo se juega
 
@@ -51,7 +59,8 @@ termines, más bonus de tiempo.
 **Oleadas y LAN** (nuevo): oleadas infinitas cada vez más duras, solo o con
 hasta 4 jugadores en la misma red local. Además de los bichos del original
 aparecen **naves enemigas** pilotadas y, cada 5 oleadas, **naves nodriza**
-que sueltan cazas. Ver [INSTALACION.md](INSTALACION.md#multijugador-en-red-local-lan).
+que sueltan cazas. Para unirse hace falta el **código de sala** de 6 caracteres que muestra el
+anfitrión. Ver [INSTALACION.md](INSTALACION.md#multijugador-en-red-local-lan).
 
 | Acción | Teclado | Ratón (como el original) | Mando |
 |---|---|---|---|
@@ -137,7 +146,8 @@ mejoras con tiempo se ven en el HUD con una barra que se vacía.
   récords y estadísticas, ayuda con los paneles originales, créditos,
   opciones (dificultad, esquema de control, volumen, pantalla completa,
   teclas configurables), soporte de mando y capturas con F12.
-- Icono propio para la ventana y el ejecutable.
+- Icono propio para la ventana y el ejecutable; **instalador de Windows** y **actualizaciones
+  automáticas firmadas** desde las releases de GitHub.
 - **Gráficos modernizados**: fondo por capas con paralaje, brillos, partículas, sacudida de cámara,
   cámara con adelanto, destello de daño, puntos flotantes y avisos. Calidad ajustable.
 - **Interfaz**: español e inglés, HUD de tamaño ajustable, transiciones, opciones desde la pausa,
@@ -150,41 +160,52 @@ mejoras con tiempo se ven en el HUD con una barra que se vacía.
 ## Estructura
 
 ```
-main.py                    punto de entrada
+main.py                    punto de entrada (python main.py --version muestra la versión)
 swarm/                     el juego
+  __init__.py              versión del juego (__version__)
   sim.py                   simulación pura (sin pygame)
   level.py                 lector de niveles .ini originales
   data/gameplay.json       parámetros ajustables (vida, velocidad, daño...)
   gfx.py                   dibujo a resolución real (escala, texto, luz, cristal)
   render.py / game.py      dibujo, HUD y pantallas
+  menu_ui.py               menú principal (y aviso de actualización)
   controls.py / save.py    controles, mando, guardado y récords
   net.py / lan_ui.py       multijugador LAN (red) y sus pantallas
+  updater.py               actualizaciones firmadas desde las releases de GitHub
+  update_config.py         repositorio y clave pública de las actualizaciones
   spatial.py / config.py   rejilla de colisiones y configuración
 assets/                    recursos extraídos del juego original
-tools/                     extracción de recursos, logo, icono, modelador 3D de naves y objetos,
-                           imágenes de la documentación, acceso directo
+installer/swarm.iss        instalador de Windows (Inno Setup)
+tools/                     extracción de recursos, logo, icono, modelador 3D, publicación
+                           (release.py: claves y manifiesto firmado), medidor de rendimiento
 jugar.sh / jugar.bat       lanzadores de un clic
-build.sh / build.bat       crear el ejecutable (swarm_python.spec)
+build.sh / build.bat       crear el ejecutable (y el instalador en Windows)
 tests/                     pruebas (pytest)
 docs/img/                  imágenes de la documentación (armas/, naves/)
+.github/workflows/         tests.yml (pruebas) y release.yml (publicación automática)
 ```
 
 ## Desarrollo
 
+| Rama | Para qué |
+|---|---|
+| `dev` | Trabajo diario. Cada push pasa las pruebas en GitHub Actions (Linux y Windows). |
+| `main` | Lo publicado. Se actualiza con un *pull request* desde `dev`. Si el merge sube la versión en `swarm/__init__.py`, se publica la release en el repo privado de releases y los juegos instalados se actualizan. |
+
 ```bash
+git switch dev
 pip install -r requirements-dev.txt
-python -m pytest -v                 # 106 pruebas
-./build.sh                          # ejecutable en dist/ (Windows: build.bat)
+python -m pytest -v                 # todas las pruebas
+./build.sh                          # ejecutable en dist/ (Windows: build.bat, también el instalador)
 ```
 
-Para cambiar la dificultad, edita `swarm/data/gameplay.json`. Las pruebas se
-ejecutan automáticamente en GitHub Actions al subir cambios (ver
-`.github/workflows/tests.yml`).
-
-Estado de las mejoras e ideas: [MEJORAS.md](MEJORAS.md). Normas, rendimiento y seguridad:
-[ESTANDARES.md](ESTANDARES.md).
+Para publicar una versión: sube `__version__` en `swarm/__init__.py` en `dev`, abre un
+*pull request* a `main` y haz merge. El resto lo hace GitHub Actions
+(ver [ACTUALIZACIONES.md](ACTUALIZACIONES.md)). Para ajustar la dificultad, edita
+`swarm/data/gameplay.json`.
 
 ---
 
-Juego original: Swarm Gold © Reflexive Entertainment. Este remake es un
-proyecto educativo.
+**Juego original:** Swarm Gold © Reflexive Entertainment. Los gráficos, sonidos, música, voces,
+textos y niveles de `assets/` pertenecen a sus autores. Este remake es un proyecto educativo sin
+ánimo de lucro.

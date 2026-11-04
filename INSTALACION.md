@@ -2,13 +2,31 @@
 
 <p align="center"><img src="docs/img/logo.png" width="420" alt="Swarm Python"></p>
 
-Hay tres formas de jugar, de más fácil a más técnica:
+Hay cuatro formas de jugar, de más fácil a más técnica:
 
 | Forma | Necesita Python | Para quién |
 |---|---|---|
+| **Instalador** (`SwarmPython-Setup-X.Y.Z.exe`, Windows) | No | Cualquiera: se instala y **se actualiza solo** |
 | **A. Ejecutable** (`SwarmPython.exe`, `SwarmPython`) | No | Cualquiera: doble clic y a jugar |
 | **B. Lanzador** (`jugar.sh` / `jugar.bat`) | Sí (se configura solo) | Quien tiene el código y Python instalado |
 | **C. A mano** (entorno virtual + `python main.py`) | Sí | Para programar y depurar |
+
+## El instalador (Windows)
+
+1. Consigue `SwarmPython-Setup-X.Y.Z.exe` (te lo pasa el equipo del proyecto).
+2. Ejecútalo. Se instala solo para tu usuario (no pide permisos de administrador) y crea el
+   acceso en el menú Inicio (y, si quieres, en el escritorio). Si te han dado un **token de
+   actualizaciones**, pégalo en la página "Token de acceso"; si no, déjala vacía.
+3. Para desinstalar: *Configuración → Aplicaciones → Swarm Python*. Tus partidas no se borran.
+
+**Actualizaciones automáticas** (necesitan el token). Al arrancar, el juego mira en segundo plano
+si hay una versión nueva. Si la hay, aparece un aviso bajo el menú: **U** (o clic en el aviso) la descarga y, cuando
+está lista, **U** otra vez la instala y reinicia el juego. Solo se instalan versiones **firmadas**
+por el proyecto: si alguien manipula una, el juego la rechaza y lo dice. Sin Internet, el juego
+funciona igual. Detalles en [ACTUALIZACIONES.md](ACTUALIZACIONES.md).
+
+Windows SmartScreen puede avisar la primera vez porque el instalador no tiene firma de código de
+Windows: *Más información → Ejecutar de todas formas*.
 
 ## Requisitos (formas B y C)
 
@@ -63,7 +81,7 @@ virtual** dentro de la carpeta del proyecto; no necesita permisos de
 administrador.
 
 ```bash
-cd ~/Documentos/Python_AI/swarm_remake     # o donde lo hayas descomprimido
+cd swarm_remake                    # la carpeta donde lo hayas descomprimido o clonado
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -166,7 +184,10 @@ build.bat           # Windows (doble clic)
 El script instala lo necesario (`requirements-dev.txt`), **pasa las
 pruebas** (si alguna falla, no genera nada) y ejecuta PyInstaller con la
 receta `swarm_python.spec`. El resultado queda en `dist/SwarmPython/`.
-Para repartirlo, comprime esa carpeta en un ZIP.
+En Windows, si tienes [Inno Setup 6](https://jrsoftware.org/isdl.php), `build.bat` crea además
+el instalador `dist/SwarmPython-Setup-X.Y.Z.exe` (receta `installer/swarm.iss`).
+Las versiones oficiales no se crean a mano: las publica GitHub Actions (ver
+[ACTUALIZACIONES.md](ACTUALIZACIONES.md)).
 
 La receta `swarm_python.spec` indica:
 
@@ -272,9 +293,10 @@ pip install pytest
 python -m pytest -v
 ```
 
-106 pruebas: niveles, simulación (inercia, cañones, escudo, enemigos, maza,
+Las pruebas cubren niveles, simulación (inercia, cañones, escudo, enemigos, maza,
 misiles, minas, dificultad, zona de pruebas…), guardado, recursos, iconos y
-una partida automática en los 102 niveles. `tests/test_render.py` abre el
+una partida automática en los 102 niveles, el actualizador (firmas, manifiestos
+manipulados, descargas, redirecciones) y la red LAN (código de sala, fuerza bruta). `tests/test_render.py` abre el
 juego con pygame real sin ventana (se salta si pygame no está instalado).
 
 ## Reconstruir los recursos desde el juego original (opcional)

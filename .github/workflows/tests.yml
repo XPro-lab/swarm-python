@@ -1,6 +1,10 @@
 name: tests
 
+# Pruebas en cada push (main, dev y cualquier rama) y en cada pull request.
 on: [push, pull_request]
+
+permissions:
+  contents: read
 
 jobs:
   test:

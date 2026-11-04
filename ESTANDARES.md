@@ -16,7 +16,7 @@ Actions cada vez que se sube un cambio.
 | Rendimiento | Memoria de las cachés de imágenes ≤ 160 MB | Límites en `gfx.py` y `render.py` | ✅ |
 | Seguridad | Ningún archivo editable puede colgar el juego | `tests/test_security.py` | ✅ |
 | Seguridad | Ningún mensaje de red puede colgar el juego | `tests/test_red.py` | ✅ |
-| Rendimiento | Oleadas con 4 jugadores: paso de física p95 ≤ 2 ms | `tools/bench.py` | ✅ 0,85 ms |
+| Rendimiento | Oleadas con 4 jugadores: paso de física p95 ≤ 2 ms | `tools/bench.py` | 🟡 0,85 ms de media; p95 1,9 ms en un PC y 2,2 ms en GitHub Actions: al límite |
 | Seguridad | El juego nunca lee fuera de su carpeta `assets/` | `tests/test_security.py` | ✅ |
 | Seguridad | Sin `eval`, `exec`, `pickle` ni comandos del sistema | `tests/test_security.py` | ✅ |
 | Seguridad | Sin vulnerabilidades conocidas en las dependencias | `pip-audit` (CI, de momento informativo) | 🟡 |
@@ -58,6 +58,10 @@ Actions cada vez que se sube un cambio.
 |---|---|---|
 | Frame a 60 FPS | 16,7 ms | Lo que dura un frame a 60 Hz |
 | Paso de física | p95 ≤ 2 ms | Se dan 2 pasos por frame (120 Hz): deja ~12 ms para dibujar |
+
+En GitHub Actions (máquinas compartidas, más lentas y con tiempos variables) `tools/bench.py` aplica
+un margen de ×1,5 sobre estos objetivos para avisar solo de empeoramientos reales. El objetivo
+sigue siendo el de la tabla: se mide en un PC normal.
 | Arranque | ≤ 3 s hasta el menú | Los recursos se cargan cuando se necesitan |
 | Cachés de imágenes | 64 MB giros + 96 MB asteroides | A 4K una imagen girada ocupa mucho |
 

@@ -68,7 +68,9 @@ def test_formatos_de_pantalla(game):
     for fmt, size in (("wide", (1066, 600)), ("classic", (800, 600))):
         game.save.settings["display_format"] = fmt
         game.create_display()
-        assert (render.SCREEN_W, render.SCREEN_H) == size
+        # Si la ventana no cabe en la pantalla se reduce manteniendo la proporción: el ancho lógico
+        # del panorámico puede salir 1066,67 (16:9 a 600 de alto) en vez de 1066.
+        assert render.SCREEN_H == size[1] and abs(render.SCREEN_W - size[0]) <= 1, (render.SCREEN_W, render.SCREEN_H)
         game.go("menu")
         game.draw()
         game.start_level(0)

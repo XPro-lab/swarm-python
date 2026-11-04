@@ -19,6 +19,9 @@ sys.path.insert(0, ROOT)
 # Objetivos (ms). Ver ESTANDARES.md, apartado "Rendimiento".
 SIM_STEP_P95_MS = 2.0
 FRAME_P95_MS = 16.7
+# En GitHub Actions (CI=true) las máquinas son compartidas y más lentas que un PC normal, y sus
+# tiempos varían de una ejecución a otra: se da un margen para que solo avise de empeoramientos reales.
+CI_MARGIN = 1.5 if os.environ.get("CI") == "true" else 1.0
 
 
 def autopilot(w, Input):
@@ -87,10 +90,11 @@ def bench_render(frames=240):
 
 
 def report(name, times, goal):
+    goal = round(goal * CI_MARGIN, 2)
     p95 = statistics.quantiles(times, n=20)[-1]
     ok = "OK" if p95 <= goal else "POR ENCIMA DEL OBJETIVO"
     print(f"{name}: media {statistics.mean(times):.2f} ms · p95 {p95:.2f} ms · máx {max(times):.2f} ms "
-          f"(objetivo p95 <= {goal} ms) -> {ok}")
+          f"(objetivo p95 <= {goal} ms{' con margen de CI' if CI_MARGIN != 1 else ''}) -> {ok}")
     return p95 <= goal
 
 

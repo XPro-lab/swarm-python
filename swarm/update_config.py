@@ -10,4 +10,4 @@ Aquí NO va ningún secreto:
 """
 
 REPO = "XPro-lab/swarm-python-releases"
-PUBLIC_KEY = ""
+PUBLIC_KEY = "JO6A7BLSnl9uiaTS5IXAijf7fiWV/bJII01s+VGgpdI="

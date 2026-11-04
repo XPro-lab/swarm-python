@@ -76,7 +76,8 @@ def test_compara_numericamente_no_como_texto():
     _manifest(**{"installer": {"name": "SwarmPython-Setup-1.1.0.exe", "sha256": "zz", "size": 1}}),
     _manifest(**{"installer": {"name": "SwarmPython-Setup-1.1.0.exe", "sha256": "0" * 64, "size": 10 ** 12}}),
     _manifest(**{"installer": {"name": "SwarmPython-Setup-1.1.0.exe", "sha256": "0" * 64, "size": True}}),
-    _manifest(**{"installer": {"name": "SwarmPython-Setup-9.9.9.exe", "sha256": "0" * 64, "size": 5}}),  # nombre != versión
+    # el nombre del instalador no coincide con la versión
+    _manifest(**{"installer": {"name": "SwarmPython-Setup-9.9.9.exe", "sha256": "0" * 64, "size": 5}}),
     b"{" * 100000,
 ])
 def test_manifiesto_manipulado_se_rechaza(bad):
@@ -123,11 +124,13 @@ def test_url_de_archivo_debe_ser_del_propio_repo():
 
 def test_enlace_publico_debe_ser_del_propio_repo():
     dl = f"https://github.com/{REPO}/releases/download/"
+    otro = "https://github.com/otro/repo/releases/download/"
+    http = "http://github.com/" + REPO + "/releases/download/"
     rel = {"assets": [{"name": "manifest.json", "browser_download_url": dl + "v1.1.0/manifest.json"},
-                      {"name": "manifest.sig", "browser_download_url": "https://github.com/otro/repo/releases/download/v1.1.0/manifest.sig"},
+                      {"name": "manifest.sig", "browser_download_url": otro + "v1.1.0/manifest.sig"},
                       {"name": "a.exe", "browser_download_url": dl + "v1.1.0/../../a.exe"},
                       {"name": "b.exe", "browser_download_url": dl + "v1.1.0/otro.exe"},
-                      {"name": "c.exe", "browser_download_url": "http://github.com/" + REPO + "/releases/download/v1.1.0/c.exe"}]}
+                      {"name": "c.exe", "browser_download_url": http + "v1.1.0/c.exe"}]}
     assert U.asset_url(rel, "manifest.json", REPO, api=False) == dl + "v1.1.0/manifest.json"
     for name in ("manifest.sig", "a.exe", "b.exe", "c.exe", "no-existe"):
         with pytest.raises(U.UpdateError):

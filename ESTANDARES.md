@@ -59,9 +59,10 @@ Actions cada vez que se sube un cambio.
 | Frame a 60 FPS | 16,7 ms | Lo que dura un frame a 60 Hz |
 | Paso de física | p95 ≤ 2 ms | Se dan 2 pasos por frame (120 Hz): deja ~12 ms para dibujar |
 
-En GitHub Actions (máquinas compartidas, más lentas y con tiempos variables) `tools/bench.py` aplica
-un margen de ×1,5 sobre estos objetivos para avisar solo de empeoramientos reales. El objetivo
-sigue siendo el de la tabla: se mide en un PC normal.
+En GitHub Actions (máquinas compartidas, más lentas y con tiempos muy variables) `tools/bench.py`
+aplica un margen de ×1,5 y, si aun así se pasa, deja un **aviso** en la ejecución en vez de fallar.
+El objetivo de la tabla se comprueba en un PC normal, donde sí falla. Pendiente: optimizar las
+oleadas con 4 jugadores, que están al límite.
 | Arranque | ≤ 3 s hasta el menú | Los recursos se cargan cuando se necesitan |
 | Cachés de imágenes | 64 MB giros + 96 MB asteroides | A 4K una imagen girada ocupa mucho |
 

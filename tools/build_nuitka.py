@@ -45,6 +45,9 @@ def argumentos() -> list[str]:
         f"--product-version={__version__}.0",
     ]
     args += [f"--nofollow-import-to={m}" for m in NO_INCLUIR]
+    # pygame intenta importar numpy de forma opcional: que vea un ImportError normal ("no está") y no
+    # el error especial de Nuitka para módulos excluidos, que pygame no espera y lo rompe al iniciar.
+    args += ["--no-deployment-flag=excluded-module-usage"]
     if windows:
         # attach: sin ventana de consola al jugar, pero con salida si se lanza desde una terminal
         args += ["--windows-console-mode=attach", "--windows-icon-from-ico=assets/icon.ico"]

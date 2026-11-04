@@ -368,3 +368,15 @@ def test_release_py_keygen_no_sobrescribe(tmp_path, capsys):
     assert release.main(["keygen", "--private-out", str(p)]) == 1
     assert release.main(["pubkey", "--private-file", str(p)]) == 0
     assert capsys.readouterr().out.strip() == pub                   # la misma pública, sin mostrar la privada
+
+
+def test_detecta_el_juego_compilado(tmp_path, monkeypatch):
+    """PyInstaller pone sys.frozen; Nuitka, __compiled__. Con cualquiera de los dos se activa en Windows."""
+    assert not U.es_ejecutable()                                           # python main.py / pytest
+    monkeypatch.setattr(U.sys, "platform", "win32")
+    assert not U.Updater(str(tmp_path), repo=REPO, public_key=_keys()[1]).enabled
+    monkeypatch.setitem(U.__dict__, "__compiled__", object())             # como en un módulo de Nuitka
+    assert U.es_ejecutable() and U.Updater(str(tmp_path), repo=REPO, public_key=_keys()[1]).enabled
+    monkeypatch.delitem(U.__dict__, "__compiled__")
+    monkeypatch.setattr(U.sys, "frozen", True, raising=False)              # como en PyInstaller
+    assert U.es_ejecutable()

@@ -168,7 +168,7 @@
 | Actualizaciones automáticas | ✅ | `swarm/updater.py`: firma Ed25519, SHA-256, solo versiones mayores, solo HTTPS y dominios de GitHub; aviso en el menú y tecla U. Probado con un GitHub simulado |
 | Herramienta de firma | ✅ | `tools/release.py`: claves, manifiesto firmado y verificación |
 | Seguridad del repositorio | ✅ | Sin datos personales ni rutas locales, correo privado en los commits, `SECURITY.md`, permisos mínimos en los workflows, releases públicas en un repo aparte (solo instaladores firmados) y código privado |
-| Compilar con Nuitka | ⬜ | Más difícil de descompilar que PyInstaller |
+| Compilar con Nuitka | 🟡 | `tools/build_nuitka.py`: el ejecutable oficial se compila a C (sin bytecode de Python), mucho más difícil de descompilar. GitHub Actions compila y ejecuta la autoprueba del `.exe` (`main.py --self-test`). Se validará en la primera compilación |
 | Firma de código de Windows | ⬜ | Quita el aviso de SmartScreen; necesita un certificado de pago |
 | Actualizaciones por diferencias | ⬜ | Descargar solo los archivos que cambian |
 

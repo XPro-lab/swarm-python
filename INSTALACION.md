@@ -174,6 +174,18 @@ Cosas a tener en cuenta:
   porque el ejecutable no está firmado digitalmente: "Más información →
   Ejecutar de todas formas".
 
+### Versión oficial: compilada con Nuitka
+
+Las versiones que se publican no usan PyInstaller sino **Nuitka**, que traduce el código Python a
+C y lo compila: el ejecutable no lleva el *bytecode* de Python, así que sacar el código es mucho más
+difícil (y arranca algo más rápido). Lo hace GitHub Actions con `tools/build_nuitka.py`, que deja
+el resultado en el mismo sitio (`dist/SwarmPython/`), y después ejecuta la autoprueba del `.exe`
+(`SwarmPython.exe --self-test informe.txt`: recursos, clave pública, cryptography y pygame).
+
+Para compilarlo tú: `pip install -r requirements-dev.txt` y `python tools/build_nuitka.py`. Tarda
+10-20 minutos y necesita un compilador de C (Visual Studio; si no lo hay, Nuitka ofrece
+descargar uno). Para una prueba rápida sigue sirviendo PyInstaller, como se explica a continuación.
+
 ### Cómo se crea
 
 ```bash

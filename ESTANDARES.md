@@ -104,6 +104,7 @@ parámetros, los niveles y los recursos, que cualquiera puede editar o sustituir
 | Escritura a medias del guardado (corte de luz) | Se escribe en `save.json.tmp` y se renombra (operación atómica) |
 | Dependencias con fallos conocidos | `requirements.txt` acota versiones (`pygame-ce>=2.4,<3`); `pip-audit` en CI |
 | Código inseguro | `bandit` en CI |
+| Extraer el código del ejecutable | El ejecutable oficial se compila a C con Nuitka (`tools/build_nuitka.py`): no lleva bytecode de Python. Dificulta mucho la extracción, aunque ningún programa que se reparte es imposible de analizar |
 | Ejecutable modificado por el camino | `SHA256SUMS.txt` junto al ejecutable (`tools/checksums.py`) y manifiesto firmado en cada release |
 | Publicación desde una rama sin revisar | Solo publica `main`; `dev` para el trabajo diario; workflows con permisos mínimos y el secreto de firma en el entorno `release` |
 

@@ -6,7 +6,7 @@ detectan, comprueban la firma y ofrecen actualizar. Los jugadores no necesitan c
 
 ```
 dev  --pull request-->  main (versión nueva)
-                          -> GitHub Actions: pruebas, ejecutable, instalador, manifiesto FIRMADO
+                          -> GitHub Actions: pruebas, ejecutable compilado con Nuitka + autoprueba, instalador, manifiesto FIRMADO
                           -> release vX.Y.Z en XPro-lab/swarm-python-releases (público, solo binarios)
                           -> prueba real del actualizador contra esa release
                           -> etiqueta vX.Y.Z en este repositorio (marca la versión como publicada)

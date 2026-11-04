@@ -339,6 +339,12 @@ def cleanup(updates_dir: str, current: str = __version__):
 
 
 # ---------------------------------------------------------------- el actualizador
+def es_ejecutable() -> bool:
+    """True en el juego empaquetado: PyInstaller pone sys.frozen y Nuitka define __compiled__ en cada
+    módulo compilado. Con `python main.py` (desarrollo) es False y no se busca ninguna actualización."""
+    return bool(getattr(sys, "frozen", False)) or "__compiled__" in globals()
+
+
 class Updater:
     """Estados: idle, disabled, checking, uptodate, check_failed, available, downloading, ready,
     installing, error (con `error` explicando qué ha pasado)."""
@@ -352,7 +358,7 @@ class Updater:
         self.public_key = update_config.PUBLIC_KEY if public_key is None else public_key
         self._client_factory = client_factory or GitHubClient
         if enabled is None:             # solo en el juego instalado (ejecutable de Windows) y ya configurado
-            enabled = sys.platform == "win32" and bool(getattr(sys, "frozen", False))
+            enabled = sys.platform == "win32" and es_ejecutable()
         self.enabled = bool(enabled and REPO_RE.match(self.repo or "") and self.public_key)
         self.state = "idle" if self.enabled else "disabled"
         self.manifest: Manifest | None = None

@@ -176,7 +176,8 @@ swarm/                     el juego
   spatial.py / config.py   rejilla de colisiones y configuración
 assets/                    recursos extraídos del juego original
 installer/swarm.iss        instalador de Windows (Inno Setup)
-tools/                     extracción de recursos, logo, icono, modelador 3D, publicación
+tools/                     extracción de recursos, logo, icono, modelador 3D, compilación con Nuitka
+                           (build_nuitka.py), publicación
                            (release.py: claves y manifiesto firmado), medidor de rendimiento
 jugar.sh / jugar.bat       lanzadores de un clic
 build.sh / build.bat       crear el ejecutable (y el instalador en Windows)

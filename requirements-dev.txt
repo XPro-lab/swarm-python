@@ -1,6 +1,8 @@
 -r requirements.txt
 pytest>=7
 pyinstaller>=6
+# compilación del ejecutable oficial a C (tools/build_nuitka.py)
+nuitka>=2.4
 # firmas Ed25519 del actualizador (swarm/updater.py, tools/release.py); el ejecutable las lleva dentro
 cryptography>=42
 # solo para las herramientas de extracción (tools/)

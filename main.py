@@ -47,13 +47,63 @@ def show_error(msg: str):
             pass
 
 
+def self_test(report_path: str) -> int:
+    """Comprueba que el ejecutable compilado tiene todo lo necesario (lo usa GitHub Actions).
+
+    Escribe el resultado en `report_path` (el .exe no tiene consola) y devuelve 0 si todo va bien.
+    """
+    from swarm import __version__, update_config, updater
+    lines, ok = [], True
+
+    def need(cond, msg):
+        if not cond:
+            raise AssertionError(msg)
+        return True
+
+    def pygame_ok():
+        os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+        os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+        import pygame
+        pygame.init()
+        pygame.display.set_mode((64, 64))
+        pygame.font.Font(None, 12)
+        pygame.quit()
+        return pygame.version.ver
+
+    checks = [
+        ("versión", lambda: __version__),
+        ("recursos", lambda: need(os.path.isdir(os.path.join(HERE, "assets", "sprites"))
+                                  and os.path.isfile(os.path.join(HERE, "swarm", "data", "gameplay.json")),
+                                  f"faltan assets/ o swarm/data/ en {HERE}")),
+        ("detecta el ejecutable", lambda: need(updater.es_ejecutable(), "no se reconoce como ejecutable")),
+        ("clave pública", lambda: need(bool(update_config.PUBLIC_KEY), "PUBLIC_KEY vacía")),
+        # cryptography incluida: una firma inventada debe dar False, no un error de importación
+        ("cryptography", lambda: need(updater.verify_signature(b"x", "AAAA", update_config.PUBLIC_KEY) is False,
+                                      "firma inventada aceptada")),
+        ("pygame", pygame_ok),
+    ]
+    for name, fn in checks:
+        try:
+            lines.append(f"OK   {name}: {fn()}")
+        except Exception as e:  # noqa: BLE001
+            ok = False
+            lines.append(f"FAIL {name}: {type(e).__name__}: {e}")
+    lines.append("RESULTADO: " + ("OK" if ok else "FALLO"))
+    with open(report_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    return 0 if ok else 1
+
+
 def main():
     ap = argparse.ArgumentParser(description="Swarm Python: remake de Swarm Gold en Python")
     ap.add_argument("--level", type=int, default=None, help="nivel inicial (1-101, o -1 para la zona de pruebas)")
     ap.add_argument("--fullscreen", action="store_true", default=None)
     ap.add_argument("--assets", default=os.path.join(HERE, "assets"))
     ap.add_argument("--version", action="store_true", help="muestra la versión y sale")
+    ap.add_argument("--self-test", metavar="INFORME", help="comprueba el ejecutable y escribe el informe")
     args = ap.parse_args()
+    if args.self_test:
+        sys.exit(self_test(args.self_test))
     if args.version:
         from swarm import __version__
         print(__version__)

@@ -2,4 +2,4 @@
 
 # Versión única del juego: la leen el instalador, el actualizador y la publicación (X.Y.Z).
 # Para publicar: súbela aquí, haz commit y crea la etiqueta vX.Y.Z (ver ACTUALIZACIONES.md).
-__version__ = "1.0.0"
+__version__ = "1.0.1"

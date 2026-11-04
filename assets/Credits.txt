@@ -1,0 +1,151 @@
+// These are the official credits for the game
+// All text will be centered on the screen to give 
+// a nice Hollywood credits alignment.
+// Give credit for the things you want credit for.
+// '_' print line with header underline
+// '+' print line with personal underline
+// 'FRAME:' then the name of the frame that you would like to show
+// The frame must be in the resources folder or it will just print the name 
+// in the credits.
+Congratulations 'CITIZEN'...
+Your sentence has been served.
+Your pardon is granted, and you are once
+again a free member of the federation.
+
+In recognition of your bravery,
+we would like to offer you the opportunity
+to continue your service...
+
+At twice the pay.
+
+
+
+
+
+
+FRAME:reflexive-logo
+//Reflexive Entertainment 
+
+
++Is Proud To Have Brought You
+
+
+FRAME:Swarm-logo
+//SWARM
+
+
++Created By
+
+
++The Wallet
+
+Marlin Eller
+
+
++Programming
+
+James C. Smith
+Lars Brubaker
+_Additional Programming
+Loren Osborn
+
+
++3D Art and Animation
+
+Chad Max
+Jeff McAteer
+
+
++Level Design
+
+Ion Hardie
+
+
++Finance
+
+Ernie Ramirez
+
+
++Music
+
+Chad Max
+
+
++Sound Effects
+
+Ion Hardie
+
+
++Voice of Rawl
+
+Lars Brubaker
+
+
++Voice Of Mission Director
+
+Terri Hardie
+
+
++Play Test
+
+Lars Brubaker
+Ion Hardie
+Terri Hardie
+Chad Max
+Ernie Ramirez
+James C. Smith
+
+
+FRAME:zlib-logo
+
+Uses ZLib for Data Compression
+Our thanks to its creators
+Jean-loup Gailly
+Mark Adler
+
+Uses Vorbis Audio Decompression Under
+the following terms
+
+Copyright (c) 2001, Xiphophorus
+
+Redistribution and use in source and binary
+forms, with or without modification, are permitted
+provided that the following conditions are met.
+
+Redistributions of source code must retain the
+above copyright notice, this list of conditions and
+the following disclaimer.
+
+Redistributions in binary form must reproduce the
+above copyright notice, this list of conditions and
+the following disclaimer in the documentation and/or
+other materials provided with the distribution.
+
+Neither the name of the Xiphophorus nor the names
+of its contributors may be used to endorse or promote
+products derived from this software without specific
+prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS
+AND CONTRIBUTORS ``AS IS'' AND ANY EXPRESS OR IMPLIED
+WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED.  IN NO EVENT 
+SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY
+DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF
+USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER
+IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
+USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE 
+POSSIBILITY OF SUCH DAMAGE.
+
+
+Be sure to keep your game list updated for
+more great product from Reflexive.
+
+Thanks again...
+
+P.S. Destroy all the rocks on level 21. ;)

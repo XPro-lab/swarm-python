@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+*.spec.bak
+.vscode/
+.idea/
+.pylib/
+.pip/
+.python_path
+swarm_error.log

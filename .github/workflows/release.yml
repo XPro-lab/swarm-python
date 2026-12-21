@@ -64,7 +64,7 @@ jobs:
           "./$EXE" --self-test informe.txt && code=0 || code=$?
           cat informe.txt || echo "No se generó el informe"
           exit $code
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ejecutable-${{ matrix.os }}
           path: dist/SwarmPython-*

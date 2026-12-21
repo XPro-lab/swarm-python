@@ -1,0 +1,9 @@
+-r requirements.txt
+# pruebas y estilo
+pytest>=7
+ruff>=0.4
+# ejecutable de un solo archivo (tools/build_exe.py)
+pyinstaller>=6
+# solo para las herramientas de recursos (tools/recursos/)
+pillow>=10
+numpy>=1.24

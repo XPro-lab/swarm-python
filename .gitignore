@@ -1,0 +1,34 @@
+# Python y entornos
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.pylib/
+.pip/
+
+# compilación
+build/
+dist/
+*.spec.bak
+*.build/
+*.dist/
+*.onefile-build/
+
+# editores y archivos locales de cada PC (rutas personales)
+.vscode/
+.idea/
+*.code-workspace
+.python_path
+python_path.txt
+swarm_error.log
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# secretos: nunca al repositorio
+*.pem
+*.key
+.env
+.env.*

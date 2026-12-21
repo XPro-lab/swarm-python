@@ -1,0 +1,75 @@
+name: tests
+
+# Pruebas en cada push (main, dev y cualquier rama) y en cada pull request.
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false                # que un fallo no cancele las demás combinaciones
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.12"]
+    env:
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -r requirements.txt pytest pillow numpy
+      - run: python -m pytest -v
+
+  # Estándares de calidad y seguridad (docs/ESTANDARES.md)
+  calidad:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt ruff bandit pip-audit
+      - name: Errores de código (obligatorio)
+        run: ruff check .
+      - name: Rendimiento (objetivos de tools/bench.py)
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: python tools/bench.py
+      - name: Análisis de seguridad del código (informativo)
+        run: bandit -c pyproject.toml -r swarm main.py -ll
+        continue-on-error: true
+      - name: Vulnerabilidades conocidas en dependencias (informativo)
+        run: pip-audit -r requirements.txt
+        continue-on-error: true
+
+  # En cada push a dev o main se comprueba que los dos ejecutables se crean y arrancan.
+  ejecutable:
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    env:
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python tools/build_exe.py
+      - name: Autoprueba del ejecutable
+        shell: bash
+        run: |
+          EXE=$(ls dist/SwarmPython-* | grep -v '\.sha256$')
+          "./$EXE" --self-test informe.txt && code=0 || code=$?
+          cat informe.txt || echo "No se generó el informe"
+          exit $code

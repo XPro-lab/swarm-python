@@ -1,0 +1,101 @@
+name: release
+
+# Publica una versión AUTOMÁTICAMENTE cuando llega a `main` un commit con una versión nueva en
+# swarm/__init__.py (__version__). Si la etiqueta vX.Y.Z ya existe, no hace nada.
+#
+# La release lleva dos ejecutables de un solo archivo (Windows y Linux) y sus huellas SHA-256.
+# Se publica con el GITHUB_TOKEN automático de Actions: no hace falta ningún token ni secreto.
+# Ver docs/PUBLICAR.md.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:                  # también a mano, desde la pestaña Actions
+
+permissions:
+  contents: read                      # por defecto solo lectura
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      publicar: ${{ steps.v.outputs.publicar }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: ¿Hay una versión nueva?
+        run: |
+          VERSION=$(python3 -c "import swarm; print(swarm.__version__)")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "v$VERSION ya está publicada: nada que hacer"
+            echo "publicar=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Nueva versión: v$VERSION"
+            echo "publicar=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  compilar:
+    needs: comprobar
+    if: needs.comprobar.outputs.publicar == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    env:
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+      - run: python tools/build_exe.py
+      - name: Autoprueba del ejecutable
+        shell: bash
+        run: |
+          EXE=$(ls dist/SwarmPython-* | grep -v '\.sha256$')
+          "./$EXE" --self-test informe.txt && code=0 || code=$?
+          cat informe.txt || echo "No se generó el informe"
+          exit $code
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ejecutable-${{ matrix.os }}
+          path: dist/SwarmPython-*
+          if-no-files-found: error
+
+  publicar:
+    needs: [comprobar, compilar]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write                 # para crear la release y su etiqueta vX.Y.Z
+    env:
+      VERSION: ${{ needs.comprobar.outputs.version }}
+      GH_TOKEN: ${{ github.token }}   # token automático de Actions, solo válido durante este trabajo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publicar la release
+        run: |
+          ls -l dist
+          NOTAS="Swarm Python $VERSION. Descarga el ejecutable de tu sistema: Windows (.exe) o Linux (dale permiso de ejecución con chmod +x). No hace falta instalar Python. Las huellas SHA-256 están en los archivos .sha256."
+          for i in 1 2 3 4 5; do
+            if gh release view "v$VERSION" >/dev/null 2>&1; then
+              gh release upload "v$VERSION" dist/* --clobber && exit 0
+            else
+              gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" \
+                --title "Swarm Python $VERSION" --notes "$NOTAS" --latest && exit 0
+            fi
+            echo "Intento $i fallido; se reintenta en $((i * 30)) s"     # GitHub a veces da errores 500
+            sleep $((i * 30))
+          done
+          exit 1
